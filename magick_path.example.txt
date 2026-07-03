@@ -1,0 +1,4 @@
+# Copiar este archivo como magick_path.txt para pruebas locales en Windows.
+# Puede ser la carpeta donde está magick.exe o la ruta exacta al magick.exe.
+# Ejemplo:
+# C:\Users\lsalazar\OneDrive - Tienda Inglesa\Escritorio\Lea Tools - Resize and Rename Edition\magick

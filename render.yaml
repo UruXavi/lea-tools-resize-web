@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: lea-tools-resize-web
+    env: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true

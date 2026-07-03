@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lea Tools - Resize & Rename Web</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="hero card glow">
+      <div class="brand">
+        <div class="logo">LT</div>
+        <div>
+          <p class="eyebrow">Resize & Rename Edition</p>
+          <h1>Lea Tools Web</h1>
+        </div>
+      </div>
+      <div class="version">v{{ version }}</div>
+    </section>
+
+    <section class="grid">
+      <section class="card panel-main">
+        <div class="section-title">
+          <span>1</span>
+          <div>
+            <h2>Cargar imágenes</h2>
+            <p>Podés subir imágenes sueltas o un ZIP. Los originales no se modifican.</p>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.zip">
+          <div class="drop-content">
+            <div class="upload-icon">↑</div>
+            <h3>Arrastrá imágenes acá</h3>
+            <p>o hacé clic para seleccionarlas</p>
+          </div>
+        </div>
+
+        <div class="folder-row">
+          <label class="folder-button">
+            Elegir carpeta
+            <input id="folderInput" type="file" multiple webkitdirectory directory>
+          </label>
+          <span>Tip: para tandas grandes conviene subir un ZIP.</span>
+        </div>
+
+        <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
+      </section>
+
+      <aside class="card side-panel">
+        <div class="section-title compact">
+          <span>2</span>
+          <div>
+            <h2>Proceso</h2>
+            <p>Base oficial v2.9.5</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Modo</span>
+          <select id="mode">
+            <option value="resize">Resize 1200x900 JPG</option>
+            <option value="rename_resize">Renombrar P######-n + Resize</option>
+          </select>
+        </label>
+
+        <div class="rules">
+          <div><strong>Salida</strong><span>{{ output_width }}x{{ output_height }} JPG</span></div>
+          <div><strong>Fondo</strong><span>Blanco</span></div>
+          <div><strong>Revisión</strong><span>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</span></div>
+          <div><strong>Límite</strong><span>{{ max_files }} imágenes / {{ max_mb }} MB</span></div>
+        </div>
+
+        <button id="processButton" class="primary" disabled>Procesar y descargar ZIP</button>
+        <div id="status" class="status">Esperando archivos.</div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
