@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+
+tmp/
+uploads/
+outputs/
+
+magick_path.txt
+
+.DS_Store
+Thumbs.db
