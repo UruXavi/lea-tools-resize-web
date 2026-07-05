@@ -1,6 +1,18 @@
-# Lea Tools - Resize & Rename Web v0.6
+# Lea Tools - Resize & Rename Web v0.7
 
 Versión web de Lea Tools para procesar imágenes desde navegador.
+
+## Acceso
+
+La v0.7 agrega clave de acceso simple.
+
+Clave por defecto:
+
+```text
+Contenidos2026
+```
+
+También se puede cambiar en Render con la variable `ACCESS_PASSWORD`.
 
 ## Modos disponibles
 
@@ -24,6 +36,14 @@ Una imagen va a `BajaResolucion.txt` si:
 
 - lado largo < 800
 - o lado corto < 500
+
+## Novedades v0.7
+
+- Pantalla de acceso protegida por clave.
+- Botón **Salir** para cerrar sesión.
+- Validación previa más visible antes de procesar.
+- Confirmación si hay archivos que podrían ignorarse por no tener SKU/carpeta.
+- Explicación más clara del modo seleccionado.
 
 ## Novedades v0.6
 
@@ -84,3 +104,7 @@ MAX_FILES=500
 MAX_TOTAL_UPLOAD_MB=512
 JOB_TTL_MINUTES=90
 ```
+
+ACCESS_PASSWORD=Contenidos2026
+AUTH_SECRET=valor-largo-opcional
+AUTH_MAX_AGE_SECONDS=28800

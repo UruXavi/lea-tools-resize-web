@@ -15,6 +15,7 @@
           <p class="eyebrow">Lea Tools</p>
           <h1>Resize & Rename</h1>
           <span class="version">Web v{{ version }}</span>
+          <span class="access-badge">Acceso protegido</span>
         </div>
       </div>
 
@@ -49,7 +50,12 @@
           <h2>Procesá imágenes desde el navegador</h2>
           <p>Subí imágenes, carpeta o ZIP. Elegí el proceso, revisá el preview y descargá el resultado final.</p>
         </div>
-        <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
+        <div class="hero-actions">
+          <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
+          <form method="post" action="/logout">
+            <button class="ghost subtle" type="submit">Salir</button>
+          </form>
+        </div>
       </section>
 
       <section id="downloadBar" class="download-bar card hidden">
@@ -121,6 +127,11 @@
           </select>
 
           <div class="mode-help" id="modeHelp">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</div>
+
+          <div class="preflight-box" id="preflightBox">
+            <strong>Validación previa</strong>
+            <span>Elegí archivos para ver avisos antes de procesar.</span>
+          </div>
 
           <button id="processButton" class="primary" disabled>Procesar tanda</button>
           <div id="status" class="status">Esperando archivos.</div>

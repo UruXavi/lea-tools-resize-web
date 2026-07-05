@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso - Lea Tools</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-card card glow">
+      <div class="brand-block login-brand">
+        <div class="logo">LT</div>
+        <div>
+          <p class="eyebrow">Lea Tools</p>
+          <h1>Resize & Rename</h1>
+          <span class="version">Web v{{ version }}</span>
+        </div>
+      </div>
+
+      <div class="login-copy">
+        <h2>Acceso interno</h2>
+        <p>Ingresá la clave para usar la herramienta. Esto evita que cualquiera con la URL procese imágenes por error.</p>
+      </div>
+
+      {% if error %}
+      <div class="login-error">{{ error }}</div>
+      {% endif %}
+
+      <form class="login-form" method="post" action="/login">
+        <label for="password">Contraseña</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+        <button class="primary" type="submit">Entrar</button>
+      </form>
+
+      <div class="login-foot">
+        <span>Motor: ImageMagick</span>
+        <span>Salida oficial: 1200x900 JPG</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

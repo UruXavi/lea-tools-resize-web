@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import re
 import shutil
@@ -13,12 +15,12 @@ from typing import Iterable, List, Optional
 from urllib.parse import quote
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -29,6 +31,10 @@ MAX_FILES = int(os.getenv("MAX_FILES", "500"))
 MAX_TOTAL_UPLOAD_MB = int(os.getenv("MAX_TOTAL_UPLOAD_MB", "512"))
 MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
+ACCESS_PASSWORD = os.getenv("ACCESS_PASSWORD", "Contenidos2026")
+AUTH_SECRET = os.getenv("AUTH_SECRET", ACCESS_PASSWORD + ":lea-tools-resize-web")
+AUTH_COOKIE_NAME = "lea_tools_access"
+AUTH_MAX_AGE_SECONDS = int(os.getenv("AUTH_MAX_AGE_SECONDS", str(8 * 60 * 60)))
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 ALLOWED_UPLOAD_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS | {".zip"}
@@ -58,6 +64,19 @@ class ImageItem:
         self.needs_review: bool = False
         self.output_name: str = ""
         self.error: str = ""
+
+
+def auth_token() -> str:
+    return hmac.new(AUTH_SECRET.encode("utf-8"), ACCESS_PASSWORD.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def is_authorized(request: Request) -> bool:
+    cookie = request.cookies.get(AUTH_COOKIE_NAME, "")
+    return hmac.compare_digest(cookie, auth_token())
+
+
+def auth_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/login", status_code=303)
 
 
 def read_magick_path_file() -> Optional[Path]:
@@ -637,6 +656,8 @@ def processed_preview_lines(items: list[ImageItem], max_items: int = 12) -> list
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
+    if not is_authorized(request):
+        return auth_redirect()
     return templates.TemplateResponse(
         "index.html",
         {
@@ -652,6 +673,43 @@ async def index(request: Request):
     )
 
 
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    if is_authorized(request):
+        return RedirectResponse(url="/", status_code=303)
+    return templates.TemplateResponse(
+        "login.html",
+        {"request": request, "version": VERSION, "error": ""},
+    )
+
+
+@app.post("/login", response_class=HTMLResponse)
+async def login_submit(request: Request, password: str = Form("")):
+    if hmac.compare_digest(password, ACCESS_PASSWORD):
+        response = RedirectResponse(url="/", status_code=303)
+        response.set_cookie(
+            key=AUTH_COOKIE_NAME,
+            value=auth_token(),
+            max_age=AUTH_MAX_AGE_SECONDS,
+            httponly=True,
+            samesite="lax",
+        )
+        return response
+
+    return templates.TemplateResponse(
+        "login.html",
+        {"request": request, "version": VERSION, "error": "Clave incorrecta. Revisá la contraseña e intentá de nuevo."},
+        status_code=401,
+    )
+
+
+@app.post("/logout")
+async def logout():
+    response = RedirectResponse(url="/login", status_code=303)
+    response.delete_cookie(AUTH_COOKIE_NAME)
+    return response
+
+
 @app.get("/health")
 async def health():
     try:
@@ -663,9 +721,13 @@ async def health():
 
 @app.post("/process")
 async def process(
+    request: Request,
     files: List[UploadFile] = File(...),
     mode: str = Form("resize"),
 ):
+    if not is_authorized(request):
+        return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado. Volvé a ingresar la clave."})
+
     if mode not in {"resize", "rename", "rename_resize"}:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Modo inválido."})
 
@@ -731,7 +793,10 @@ async def process(
 
 
 @app.get("/download/{job_id}/{kind}")
-async def download_result(job_id: str, kind: str):
+async def download_result(request: Request, job_id: str, kind: str):
+    if not is_authorized(request):
+        return auth_redirect()
+
     if not re.fullmatch(r"[a-f0-9]{32}", job_id):
         return JSONResponse(status_code=404, content={"ok": False, "error": "Resultado no encontrado."})
 

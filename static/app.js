@@ -25,6 +25,7 @@ const downloadBar = document.getElementById('downloadBar');
 const downloadBarTitle = document.getElementById('downloadBarTitle');
 const downloadBarText = document.getElementById('downloadBarText');
 const downloadBarActions = document.getElementById('downloadBarActions');
+const preflightBox = document.getElementById('preflightBox');
 
 let selectedFiles = [];
 let currentMode = 'resize';
@@ -212,11 +213,11 @@ function expectedOutputs() {
 
 function updateModeHelp() {
   if (currentMode === 'resize') {
-    modeHelp.textContent = 'No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.';
+    modeHelp.innerHTML = '<strong>Resize:</strong> mantiene el nombre base del archivo, convierte a JPG 1200x900, centra en fondo blanco y marca baja resolución cuando corresponde.';
   } else if (currentMode === 'rename') {
-    modeHelp.textContent = 'Solo copia y renombra. Usa SKU del nombre de archivo o de la carpeta. No redimensiona ni convierte.';
+    modeHelp.innerHTML = '<strong>Solo renombrar:</strong> no cambia tamaño, formato ni calidad. Usa SKU del nombre de archivo o de la carpeta y genera P######-n.';
   } else {
-    modeHelp.textContent = 'Renombra como P######-n y además convierte a JPG 1200x900 con fondo blanco.';
+    modeHelp.innerHTML = '<strong>Renombrar + Resize:</strong> usa SKU de carpeta/archivo, genera P######-n y además convierte a JPG 1200x900 con fondo blanco.';
   }
 }
 
@@ -241,6 +242,35 @@ function selectionLimitIssues(totalBytes) {
     issues.push(`supera el máximo de ${LEA_CONFIG.maxMb} MB por tanda`);
   }
   return issues;
+}
+
+function renderPreflight(preview, limitIssues) {
+  if (selectedFiles.length === 0) {
+    preflightBox.className = 'preflight-box';
+    preflightBox.innerHTML = '<strong>Validación previa</strong><span>Elegí archivos para ver avisos antes de procesar.</span>';
+    return;
+  }
+
+  const messages = [];
+  if (limitIssues.length > 0) {
+    messages.push(...limitIssues.map(issue => `Bloqueado: ${issue}`));
+  }
+  if (preview.ignored.length > 0) {
+    messages.push(`${preview.ignored.length} archivo(s) se ignorarían porque no tienen SKU/carpeta válida.`);
+  }
+  if (preview.zipCount > 0) {
+    messages.push(`${preview.zipCount} ZIP(s) se validan completo en servidor al procesar.`);
+  }
+
+  if (messages.length === 0) {
+    preflightBox.className = 'preflight-box ok';
+    preflightBox.innerHTML = '<strong>Validación previa OK</strong><span>No se detectan avisos en la selección actual.</span>';
+    return;
+  }
+
+  const severity = limitIssues.length > 0 ? 'error' : 'warning';
+  preflightBox.className = `preflight-box ${severity}`;
+  preflightBox.innerHTML = `<strong>Validación previa con avisos</strong>${messages.map(m => `<span>${escapeHtml(m)}</span>`).join('')}`;
 }
 
 function renderAll() {
@@ -268,12 +298,14 @@ function renderAll() {
     statusBox.className = 'status';
     statusBox.textContent = 'Esperando archivos.';
     setState('', 'Esperando', 'Cargá imágenes para comenzar.');
+    renderPreflight(preview, limitIssues);
     setStep('upload');
     return;
   }
 
   renderFileList(preview);
   renderPreview(preview);
+  renderPreflight(preview, limitIssues);
 
   if (limitIssues.length > 0) {
     statusBox.className = 'status error';
@@ -434,6 +466,17 @@ processButton.addEventListener('click', async () => {
     statusBox.textContent = `No se puede procesar: ${limitIssues.join(' y ')}.`;
     setState('error', 'Límite superado', limitIssues.join(' · '));
     return;
+  }
+
+  const previewBeforeProcess = expectedOutputs();
+  if (previewBeforeProcess.ignored.length > 0) {
+    const proceed = window.confirm(`Hay ${previewBeforeProcess.ignored.length} archivo(s) que podrían ignorarse por no tener SKU/carpeta válida. ¿Querés procesar igual?`);
+    if (!proceed) {
+      statusBox.className = 'status warning';
+      statusBox.textContent = 'Proceso cancelado para revisar los avisos previos.';
+      setState('warning', 'Cancelado', 'Revisá la validación previa antes de procesar.');
+      return;
+    }
   }
 
   const data = new FormData();
