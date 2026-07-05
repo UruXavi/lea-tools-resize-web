@@ -1,31 +1,34 @@
-# Lea Tools - Resize & Rename Web v1.2
+# Lea Tools - Resize & Rename Web v1.3
 
-Versión web de Lea Tools para redimensionar y/o renombrar imágenes desde navegador.
+Versión pulida sobre la base visual aprobada v1.2.
 
-## Cambios v1.2
+## Incluye
 
-- Reordenamiento visual por flujo real de uso:
-  1. Cargar archivos.
-  2. Elegir proceso y validar.
-  3. Opciones personalizadas.
-  4. Procesar y descargar.
-- La carga vuelve al panel central, arriba y como primer paso.
-- Se reduce scroll innecesario sin matar la estética premium.
-- Se mantiene el look champagne/neon aprobado.
-- KPIs y preview quedan en panel lateral como apoyo, no como protagonista.
-- Opciones avanzadas siguen ocultas por defecto.
-- Descarga y resultado aparecen después del procesamiento.
-
-## Funciones
-
-- Resize a 1200x900 JPG con fondo blanco.
-- Solo renombrar como P######-n.
-- Renombrar + Resize.
+- Flujo central: cargar → elegir proceso → opciones → procesar/descargar.
+- Login con contraseña (`ACCESS_PASSWORD`, default `Contenidos2026`).
+- Tres modos: resize, solo renombrar y renombrar + resize.
 - Opciones avanzadas por tanda.
-- Reportes: Resumen.txt, BajaResolucion.txt y Reporte.xlsx.
-- Acceso con contraseña configurable por variable `ACCESS_PASSWORD`.
+- Miniaturas/preview.
+- ZIP final con `Resumen.txt`, `BajaResolucion.txt` y `Reporte.xlsx`.
+- Botón para copiar resumen rápido.
+- Historial de tandas de la sesión.
+- Mensajes de error más humanos.
 
-## Deploy
+## Local
 
-Proyecto pensado para Render como Web Service con Docker.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
+```
 
+En Windows local con ImageMagick portable, usar `magick_path.txt` con la ruta de la carpeta donde está `magick.exe`.
+
+## Render
+
+Deploy como Web Service con Docker. Definir en Render, si se desea:
+
+```text
+ACCESS_PASSWORD=Contenidos2026
+```

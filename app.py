@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -111,6 +111,35 @@ def config_review_label(config: ResizeConfig) -> str:
 
 class ProcessingError(Exception):
     pass
+
+
+def humanize_error_message(message: str) -> str:
+    """Turn ImageMagick/Python internals into a short user-facing reason."""
+    raw = (message or "").strip()
+    lower = raw.lower()
+    if not raw:
+        return "No se pudo procesar el archivo por un error desconocido."
+    if "no decode delegate" in lower or "improper image header" in lower or "not a jpeg" in lower:
+        return "No se pudo leer la imagen. Puede estar dañada o tener un formato no compatible."
+    if "registrykeylookupfailed" in lower or "codermodulespath" in lower or "magick_coder_module_path" in lower:
+        return "ImageMagick no pudo cargar sus módulos de imagen. Revisá la instalación/configuración del servidor."
+    if "no such file" in lower or "cannot find" in lower or "the system cannot find" in lower:
+        return "No se encontró el archivo durante el procesamiento. Probá subir la tanda nuevamente."
+    if "timeout" in lower or "timed out" in lower:
+        return "El procesamiento demoró demasiado. Probá con menos imágenes o archivos más livianos."
+    if "maximum" in lower or "máximo" in lower or "supera" in lower:
+        return raw[:240]
+    if "no se encontró imagemagick" in lower or "imagemagick" in lower and "no se encontró" in lower:
+        return "No se encontró ImageMagick. Revisá la configuración del servidor o magick_path.txt en local."
+    if "zip inválido" in lower or "badzip" in lower:
+        return "El ZIP no se pudo abrir. Revisá que el archivo no esté dañado."
+    # Keep custom Spanish messages, but trim noisy technical output.
+    clean = re.sub(r"\s+", " ", raw).strip()
+    return clean[:260] + ("..." if len(clean) > 260 else "")
+
+
+def humanize_exception(exc: Exception) -> str:
+    return humanize_error_message(str(exc))
 
 
 class ImageItem:
@@ -566,7 +595,7 @@ def process_items(items: list[ImageItem], output_dir: Path, mode: str, config: R
 
             processed.append(item)
         except Exception as exc:  # noqa: BLE001 - logged in user-facing report.
-            item.error = str(exc)
+            item.error = humanize_exception(exc)
             errors.append(f"{item.original_name} | {item.error}")
 
     return processed, review, errors
@@ -1030,10 +1059,10 @@ async def process(
         }
     except ProcessingError as exc:
         cleanup_job(job_dir)
-        return JSONResponse(status_code=400, content={"ok": False, "error": str(exc)})
+        return JSONResponse(status_code=400, content={"ok": False, "error": humanize_exception(exc)})
     except Exception as exc:  # noqa: BLE001
         cleanup_job(job_dir)
-        return JSONResponse(status_code=500, content={"ok": False, "error": f"Error procesando imágenes: {exc}"})
+        return JSONResponse(status_code=500, content={"ok": False, "error": f"Error procesando imágenes: {humanize_exception(exc)}"})
 
 
 @app.get("/download/{job_id}/{kind}")

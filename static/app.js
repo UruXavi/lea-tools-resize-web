@@ -38,11 +38,102 @@ const backgroundColorInput = document.getElementById('backgroundColorInput');
 const minLongInput = document.getElementById('minLongInput');
 const minShortInput = document.getElementById('minShortInput');
 const resetAdvancedButton = document.getElementById('resetAdvancedButton');
+const historyList = document.getElementById('historyList');
+const clearHistoryButton = document.getElementById('clearHistoryButton');
 
 let selectedFiles = [];
 let currentMode = 'resize';
 let thumbUrls = [];
+let lastSummaryText = '';
+let processHistory = loadHistory();
 const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+
+function loadHistory() {
+  try {
+    return JSON.parse(sessionStorage.getItem('leaToolsResizeHistory') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory() {
+  try {
+    sessionStorage.setItem('leaToolsResizeHistory', JSON.stringify(processHistory.slice(0, 6)));
+  } catch {
+    // Session history is optional.
+  }
+}
+
+function renderHistory() {
+  if (!historyList) return;
+  if (!processHistory.length) {
+    historyList.className = 'history-list empty';
+    historyList.textContent = 'Sin tandas procesadas en esta sesión.';
+    return;
+  }
+  historyList.className = 'history-list';
+  historyList.innerHTML = processHistory.map(item => `
+    <div class="history-row">
+      <strong>${escapeHtml(item.time)} · ${escapeHtml(item.mode)}</strong>
+      <span>${item.processed} procesadas · ${item.review} revisar · ${item.ignored} ignoradas · ${item.errors} errores</span>
+    </div>
+  `).join('');
+}
+
+function addHistoryItem(result) {
+  const now = new Date();
+  const time = now.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' });
+  processHistory.unshift({
+    time,
+    mode: result.mode_label || 'Proceso',
+    processed: Number(result.processed || 0),
+    review: Number(result.review || 0),
+    ignored: Number(result.ignored || 0),
+    errors: Number(result.errors || 0)
+  });
+  processHistory = processHistory.slice(0, 6);
+  saveHistory();
+  renderHistory();
+}
+
+function buildSummaryText(result) {
+  const lines = [
+    `Lea Tools - ${result.mode_label || 'Proceso'}`,
+    `Procesadas: ${Number(result.processed || 0)}`,
+    `A revisar: ${Number(result.review || 0)}`,
+    `Ignoradas: ${Number(result.ignored || 0)}`,
+    `Errores: ${Number(result.errors || 0)}`
+  ];
+  if (result.config_label) lines.push(`Salida: ${result.config_label}`);
+  return lines.join('\n');
+}
+
+async function copyTextToClipboard(text) {
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.left = '-9999px';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+}
+
+async function copySummary() {
+  const ok = await copyTextToClipboard(lastSummaryText);
+  statusBox.className = ok ? 'status ok' : 'status warning';
+  statusBox.textContent = ok ? 'Resumen copiado.' : 'No se pudo copiar automáticamente.';
+  setState(ok ? 'ok' : 'warning', ok ? 'Copiado' : 'Copiar manual', ok ? 'Resumen listo para pegar.' : 'Usá Resumen.txt si no copia.');
+}
 
 function clampNumber(value, min, max, fallback) {
   const parsed = Number.parseInt(value, 10);
@@ -485,14 +576,18 @@ function renderResult(result) {
   const downloads = result.downloads || {};
 
   const hasIssues = review > 0 || ignored > 0 || errors > 0;
+  lastSummaryText = buildSummaryText(result);
   const downloadHtml = `
     <a class="download-link primary-link" href="${downloads.zip || '#'}" download>Descargar ZIP</a>
+    <button class="download-link copy-summary-button" type="button">Copiar resumen</button>
     <a class="download-link" href="${downloads.reporte || '#'}" download>Reporte.xlsx</a>
     <a class="download-link" href="${downloads.resumen || '#'}" download>Resumen.txt</a>
     <a class="download-link" href="${downloads.baja || '#'}" download>BajaResolucion.txt</a>
   `;
 
   downloadBarActions.innerHTML = downloadHtml;
+  const copyButton = downloadBarActions.querySelector('.copy-summary-button');
+  if (copyButton) copyButton.addEventListener('click', copySummary);
   downloadBarTitle.textContent = hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos';
   downloadBarText.textContent = `${processed} procesadas · ${review} revisar · ${ignored} ignoradas · ${errors} errores`;
   downloadBar.classList.remove('hidden');
@@ -505,6 +600,7 @@ function renderResult(result) {
       <div class="result-metric error"><span>❌</span><strong>${errors}</strong><small>Errores</small></div>
     </div>
     <div class="result-title">${hasIssues ? 'Resultado listo con avisos' : 'Resultado listo sin avisos'} · ${escapeHtml(result.mode_label || '')}</div><div class="result-config">${escapeHtml(result.config_label || '')} · ${escapeHtml(result.review_label || '')}</div>
+    <pre class="copy-preview">${escapeHtml(lastSummaryText)}</pre>
   `;
 
   if (result.processed_preview && result.processed_preview.length) html += issueGroup('Procesadas / preview', result.processed_preview);
@@ -516,6 +612,7 @@ function renderResult(result) {
 
   resultBox.className = 'result-box';
   resultBox.innerHTML = html;
+  addHistoryItem(result);
   if (downloadBar && !downloadBar.classList.contains('hidden')) {
     downloadBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -572,6 +669,13 @@ document.addEventListener('keydown', event => {
   });
 });
 resetAdvancedButton.addEventListener('click', resetAdvancedConfig);
+if (clearHistoryButton) {
+  clearHistoryButton.addEventListener('click', () => {
+    processHistory = [];
+    saveHistory();
+    renderHistory();
+  });
+}
 
 modeSelect.addEventListener('change', event => {
   currentMode = event.target.value;
@@ -682,4 +786,5 @@ processButton.addEventListener('click', async () => {
 });
 
 window.addEventListener('beforeunload', clearThumbUrls);
+renderHistory();
 renderAll();

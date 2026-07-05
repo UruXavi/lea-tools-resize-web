@@ -433,3 +433,44 @@ button:hover:not(:disabled), .download-link:hover, .folder-button:hover { transf
   .help-grid { grid-template-columns: 1fr; }
   .login-foot { flex-direction: column; }
 }
+
+
+/* v1.3 polish */
+button.download-link { cursor: pointer; font-family: inherit; }
+.copy-summary-button { border-style: dashed; }
+.copy-preview {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-soft);
+  background: rgba(215,184,123,.06);
+  color: var(--muted);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+.history-card { padding: 16px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.history-head h3 { margin: 2px 0 0; color: var(--text); font-size: 18px; letter-spacing: -.02em; }
+.history-list {
+  display: grid;
+  gap: 8px;
+  max-height: 210px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 15px;
+  border: 1px solid var(--line-soft);
+  background: rgba(0,0,0,.15);
+}
+.history-list.empty { color: #7f8aa0; font-size: 12.5px; }
+.history-row { display: grid; gap: 4px; padding: 8px 9px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); }
+.history-row strong { color: var(--champagne-2); font-size: 12px; }
+.history-row span { color: var(--muted); font-size: 12px; }
+.help-item code {
+  display: inline-flex;
+  padding: 2px 6px;
+  border-radius: 8px;
+  color: var(--champagne-2);
+  border: 1px solid var(--line-soft);
+  background: rgba(0,0,0,.18);
+  font-size: 12px;
+}

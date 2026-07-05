@@ -153,6 +153,17 @@
             <div id="previewList" class="preview-list empty">Todavía no hay preview.</div>
           </details>
         </section>
+
+        <section class="card history-card">
+          <div class="history-head">
+            <div>
+              <p class="eyebrow">Sesión</p>
+              <h3>Últimas tandas</h3>
+            </div>
+            <button id="clearHistoryButton" class="mini-button" type="button">Limpiar</button>
+          </div>
+          <div id="historyList" class="history-list empty">Sin tandas procesadas en esta sesión.</div>
+        </section>
       </aside>
     </section>
   </main>
@@ -163,12 +174,12 @@
       <p class="eyebrow">Guía rápida</p>
       <h3 id="helpTitle">Cómo usar</h3>
       <div class="help-grid compact-help-grid">
-        <div class="help-item"><strong>Resize</strong><p>Convierte a JPG {{ output_width }}×{{ output_height }}, centrado sobre fondo blanco.</p></div>
-        <div class="help-item"><strong>Solo renombrar</strong><p>No cambia tamaño ni calidad. Genera nombres P######-n.</p></div>
-        <div class="help-item"><strong>Renombrar + Resize</strong><p>Renombra y además aplica el resize oficial.</p></div>
-        <div class="help-item"><strong>SKU por carpeta</strong><p>ZIP/carpeta 123456 → P123456-1.jpg.</p></div>
-        <div class="help-item"><strong>Reportes</strong><p>El ZIP incluye Resumen.txt, BajaResolucion.txt y Reporte.xlsx.</p></div>
-        <div class="help-item"><strong>Revisión</strong><p>Se marca si lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}.</p></div>
+        <div class="help-item"><strong>1 · Cargá</strong><p>Podés subir imágenes sueltas, carpeta o ZIP. Para renombrar por carpeta, el ZIP suele ser lo más estable.</p></div>
+        <div class="help-item"><strong>2 · Elegí proceso</strong><p>Resize convierte a JPG. Solo renombrar conserva tamaño/calidad. Renombrar + Resize hace ambas cosas.</p></div>
+        <div class="help-item"><strong>SKU por carpeta</strong><p><code>123456/foto.jpg</code> → <code>P123456-1.jpg</code>. También sirve archivo que empieza con SKU.</p></div>
+        <div class="help-item"><strong>Revisión</strong><p>Marca baja resolución si lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}.</p></div>
+        <div class="help-item"><strong>Reportes</strong><p>El ZIP trae Resumen.txt, BajaResolucion.txt y Reporte.xlsx con filtros para revisar.</p></div>
+        <div class="help-item"><strong>Compartir resumen</strong><p>Al finalizar podés copiar el resumen para pegarlo en Teams o correo.</p></div>
       </div>
     </div>
   </div>
