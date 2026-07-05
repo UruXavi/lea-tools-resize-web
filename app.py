@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -36,7 +36,27 @@ MAX_FILES = int(os.getenv("MAX_FILES", "500"))
 MAX_TOTAL_UPLOAD_MB = int(os.getenv("MAX_TOTAL_UPLOAD_MB", "512"))
 MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
-ACCESS_PASSWORD = os.getenv("ACCESS_PASSWORD", "Contenidos2026")
+DEFAULT_ACCESS_PASSWORD = "Contenidos2026"
+ACCESS_PASSWORD_ENV_KEYS = ("ACCESS_PASSWORD", "LEA_TOOLS_PASSWORD", "APP_PASSWORD")
+
+
+def read_access_password() -> tuple[str, str]:
+    """Read the access password from Render/local environment.
+
+    It accepts a few env var names and trims accidental spaces or quotes.
+    The password value is never exposed by /health or the UI.
+    """
+    for key in ACCESS_PASSWORD_ENV_KEYS:
+        raw = os.getenv(key)
+        if raw is None:
+            continue
+        clean = raw.strip().strip('"').strip("'")
+        if clean:
+            return clean, key
+    return DEFAULT_ACCESS_PASSWORD, "default"
+
+
+ACCESS_PASSWORD, ACCESS_PASSWORD_SOURCE = read_access_password()
 AUTH_SECRET = os.getenv("AUTH_SECRET", ACCESS_PASSWORD + ":lea-tools-resize-web")
 AUTH_COOKIE_NAME = "lea_tools_access"
 AUTH_MAX_AGE_SECONDS = int(os.getenv("AUTH_MAX_AGE_SECONDS", str(8 * 60 * 60)))
@@ -957,7 +977,7 @@ async def login_page(request: Request):
         return RedirectResponse(url="/", status_code=303)
     return templates.TemplateResponse(
         "login.html",
-        {"request": request, "version": VERSION, "error": ""},
+        {"request": request, "version": VERSION, "error": "", "auth_source": ACCESS_PASSWORD_SOURCE},
     )
 
 
@@ -976,7 +996,7 @@ async def login_submit(request: Request, password: str = Form("")):
 
     return templates.TemplateResponse(
         "login.html",
-        {"request": request, "version": VERSION, "error": "Clave incorrecta. Revisá la contraseña e intentá de nuevo."},
+        {"request": request, "version": VERSION, "error": "Clave incorrecta. Revisá la contraseña e intentá de nuevo.", "auth_source": ACCESS_PASSWORD_SOURCE},
         status_code=401,
     )
 
@@ -992,7 +1012,15 @@ async def logout():
 async def health():
     try:
         mode, cmd, _env = get_imagemagick_command()
-        return {"ok": True, "app": APP_NAME, "version": VERSION, "imagemagick": mode, "command": cmd}
+        return {
+            "ok": True,
+            "app": APP_NAME,
+            "version": VERSION,
+            "imagemagick": mode,
+            "command": cmd,
+            "password_source": ACCESS_PASSWORD_SOURCE,
+            "password_from_environment": ACCESS_PASSWORD_SOURCE != "default",
+        }
     except Exception as exc:  # noqa: BLE001
         return JSONResponse(status_code=500, content={"ok": False, "error": str(exc)})
 
