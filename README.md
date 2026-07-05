@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v0.3.0
+# Lea Tools - Resize & Rename Web v0.4.0
 
 Base web para Resize & Rename usando FastAPI + ImageMagick.
 
@@ -11,10 +11,23 @@ Base web para Resize & Rename usando FastAPI + ImageMagick.
 - Modo **Solo renombrar P######-n**.
 - Modo **Renombrar P######-n + Resize**.
 - Renombrado por número/SKU al inicio del archivo o por nombre de carpeta.
-- Aviso visible cuando hay imágenes ignoradas, a revisar o con error.
-- Reporte `Resumen.txt`.
-- Reporte `BajaResolucion.txt`.
+- Preview visual de nombres de salida antes de procesar.
+- Panel visual con KPIs: seleccionadas, esperadas, avisos y peso.
+- Estado visual estilo dashboard: esperando, listo, procesando, ZIP listo o error.
+- Avisos visibles en pantalla para ignoradas, revisión y errores.
+- Reporte `Resumen.txt` dentro del ZIP.
+- Reporte `BajaResolucion.txt` dentro del ZIP.
 - Criterio oficial v2.9.5: revisar si lado largo < 800 o lado corto < 500.
+
+## Cambios v0.4.0
+
+- Interfaz más parecida al estilo desktop/Neon Dashboard.
+- Panel lateral con estado, pasos y configuración oficial visible.
+- KPIs superiores para controlar la tanda antes de procesar.
+- Preview de salida para ver nombres esperados antes del ZIP.
+- Lista visible de ignoradas/revisión/errores después de procesar, sin depender solo del TXT.
+- Botón para limpiar selección.
+- Mantiene los tres modos separados de v0.3.
 
 ## Cambios v0.3.0
 
@@ -23,10 +36,7 @@ Base web para Resize & Rename usando FastAPI + ImageMagick.
 - Los modos de renombrado ahora pueden tomar el SKU desde:
   - el inicio del nombre de archivo, como la versión desktop `Renombrar Archivos`;
   - o los dígitos del nombre de carpeta, como la versión desktop `Renombrar Subcarpetas`.
-- La pantalla ahora avisa después de descargar el ZIP si hubo:
-  - imágenes ignoradas;
-  - imágenes a revisar;
-  - errores.
+- La pantalla avisa después de descargar el ZIP si hubo imágenes ignoradas, a revisar o con error.
 - `Resumen.txt` mantiene el detalle completo de procesadas, ignoradas y errores.
 
 ## Corrección v0.2.0
@@ -105,3 +115,9 @@ http://localhost:10000
 ## Render
 
 Proyecto pensado como Web Service con Docker. Incluye `Dockerfile` y `render.yaml`.
+
+Para actualizar Render:
+
+1. Subir cambios a GitHub.
+2. Esperar auto deploy o usar **Manual Deploy > Deploy latest commit**.
+3. Probar `/health`.

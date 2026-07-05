@@ -7,78 +7,144 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <main class="shell">
-    <section class="hero card glow">
-      <div class="brand">
+  <main class="app-shell">
+    <aside class="sidebar card">
+      <div class="brand-block">
         <div class="logo">LT</div>
         <div>
-          <p class="eyebrow">Resize & Rename Edition</p>
-          <h1>Lea Tools Web</h1>
+          <p class="eyebrow">Lea Tools</p>
+          <h1>Resize & Rename</h1>
+          <span class="version">Web v{{ version }}</span>
         </div>
       </div>
-      <div class="version">v{{ version }}</div>
-    </section>
 
-    <section class="grid">
-      <section class="card panel-main">
-        <div class="section-title">
-          <span>1</span>
-          <div>
-            <h2>Cargar imágenes</h2>
-            <p>Podés subir imágenes sueltas o un ZIP. Los originales no se modifican.</p>
-          </div>
+      <div class="state-card" id="stateCard">
+        <span class="state-dot"></span>
+        <div>
+          <strong id="stateTitle">Esperando</strong>
+          <p id="stateText">Cargá imágenes para comenzar.</p>
         </div>
+      </div>
 
-        <div id="dropzone" class="dropzone">
-          <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.zip">
-          <div class="drop-content">
-            <div class="upload-icon">↑</div>
-            <h3>Arrastrá imágenes acá</h3>
-            <p>o hacé clic para seleccionarlas</p>
-          </div>
+      <nav class="steps">
+        <div class="step active" id="stepUpload"><span>1</span>Cargar</div>
+        <div class="step" id="stepProcess"><span>2</span>Procesar</div>
+        <div class="step" id="stepDownload"><span>3</span>Descargar</div>
+      </nav>
+
+      <div class="side-config">
+        <h3>Configuración oficial</h3>
+        <p><strong>Salida resize:</strong> {{ output_width }}x{{ output_height }} JPG</p>
+        <p><strong>Fondo:</strong> blanco · centrado</p>
+        <p><strong>Revisión:</strong> lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</p>
+        <p><strong>Límite:</strong> {{ max_files }} imágenes / {{ max_mb }} MB</p>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <section class="hero card glow">
+        <div>
+          <p class="eyebrow">Resize & Rename Edition</p>
+          <h2>Procesá imágenes desde el navegador</h2>
+          <p>Subí imágenes sueltas, una carpeta o un ZIP. El servidor procesa y devuelve un ZIP final con reportes.</p>
         </div>
-
-        <div class="folder-row">
-          <label class="folder-button">
-            Elegir carpeta
-            <input id="folderInput" type="file" multiple webkitdirectory directory>
-          </label>
-          <span>Tip: para tandas grandes conviene subir un ZIP.</span>
-        </div>
-
-        <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
+        <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
       </section>
 
-      <aside class="card side-panel">
-        <div class="section-title compact">
-          <span>2</span>
-          <div>
-            <h2>Proceso</h2>
-            <p>Base oficial v2.9.5 · Web v0.3</p>
+      <section class="kpi-grid">
+        <div class="kpi card"><span>Seleccionadas</span><strong id="kpiSelected">0</strong></div>
+        <div class="kpi card"><span>Esperadas</span><strong id="kpiExpected">0</strong></div>
+        <div class="kpi card"><span>Avisos</span><strong id="kpiWarnings">0</strong></div>
+        <div class="kpi card"><span>Peso</span><strong id="kpiSize">0 MB</strong></div>
+      </section>
+
+      <section class="content-grid">
+        <section class="card main-panel">
+          <div class="section-title">
+            <span>1</span>
+            <div>
+              <h3>Cargar imágenes</h3>
+              <p>Para usar “renombrar por carpeta”, lo más seguro es subir una carpeta desde el botón o un ZIP con subcarpetas.</p>
+            </div>
           </div>
-        </div>
 
-        <label class="field">
-          <span>Modo</span>
-          <select id="mode">
-            <option value="resize">Resize 1200x900 JPG</option>
-            <option value="rename">Solo renombrar P######-n</option>
-            <option value="rename_resize">Renombrar P######-n + Resize</option>
-          </select>
-          <small id="modeHelp" class="mode-help">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</small>
-        </label>
+          <div id="dropzone" class="dropzone">
+            <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.zip">
+            <div class="drop-content">
+              <div class="upload-icon">↑</div>
+              <h3>Arrastrá imágenes o ZIP acá</h3>
+              <p>o hacé clic para seleccionarlas</p>
+            </div>
+          </div>
 
-        <div class="rules">
-          <div><strong>Resize</strong><span>{{ output_width }}x{{ output_height }} JPG</span></div>
-          <div><strong>Rename</strong><span>Archivo o carpeta → P######-n</span></div>
-          <div><strong>Revisión</strong><span>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</span></div>
-          <div><strong>Límite</strong><span>{{ max_files }} imágenes / {{ max_mb }} MB</span></div>
-        </div>
+          <div class="action-row">
+            <label class="folder-button">
+              Elegir carpeta
+              <input id="folderInput" type="file" multiple webkitdirectory directory>
+            </label>
+            <span>Tip: ZIP conserva mejor las carpetas cuando hay muchos productos.</span>
+          </div>
 
-        <button id="processButton" class="primary" disabled>Procesar y descargar ZIP</button>
-        <p class="report-note">Si algún archivo se ignora o da error, el aviso aparece acá y también en <strong>Reportes/Resumen.txt</strong>.</p>
-        <div id="status" class="status">Esperando archivos.</div>
-      </aside>
+          <div class="mini-header">
+            <h4>Archivos cargados</h4>
+            <span id="fileSummary">Sin archivos</span>
+          </div>
+          <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
+        </section>
+
+        <aside class="card process-panel">
+          <div class="section-title compact">
+            <span>2</span>
+            <div>
+              <h3>Elegir proceso</h3>
+              <p>Separado como en la versión desktop.</p>
+            </div>
+          </div>
+
+          <div class="mode-grid" id="modeGrid">
+            <button class="mode-card active" data-mode="resize" type="button">
+              <strong>Resize</strong>
+              <span>1200x900 JPG</span>
+            </button>
+            <button class="mode-card" data-mode="rename" type="button">
+              <strong>Solo rename</strong>
+              <span>P######-n</span>
+            </button>
+            <button class="mode-card" data-mode="rename_resize" type="button">
+              <strong>Rename + Resize</strong>
+              <span>P######-n + 1200x900</span>
+            </button>
+          </div>
+
+          <div class="mode-help" id="modeHelp">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</div>
+
+          <button id="processButton" class="primary" disabled>Procesar y descargar ZIP</button>
+          <div id="status" class="status">Esperando archivos.</div>
+        </aside>
+      </section>
+
+      <section class="lower-grid">
+        <section class="card preview-panel">
+          <div class="mini-header">
+            <div>
+              <h4>Preview de salida</h4>
+              <p>Vista previa estimada antes de procesar. Los ZIP se validan completo en servidor.</p>
+            </div>
+            <span id="previewSummary">0 resultados</span>
+          </div>
+          <div id="previewList" class="preview-list empty">Todavía no hay preview.</div>
+        </section>
+
+        <section class="card result-panel">
+          <div class="mini-header">
+            <div>
+              <h4>Resultado y avisos</h4>
+              <p>Después de procesar, acá queda el resumen visible.</p>
+            </div>
+          </div>
+          <div id="resultBox" class="result-box muted">Sin procesamiento todavía.</div>
+        </section>
+      </section>
     </section>
   </main>
 

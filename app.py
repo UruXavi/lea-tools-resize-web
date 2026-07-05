@@ -10,6 +10,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable, List, Optional
+from urllib.parse import quote
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -17,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -503,6 +504,16 @@ def output_zip_folder(mode: str) -> str:
     return "Imagenes renombradas" if mode == "rename" else "Imagenes resizeadas"
 
 
+def header_preview(lines: list[str], max_items: int = 8) -> str:
+    """Small URL-encoded report preview for visible UI warnings after ZIP download."""
+    if not lines:
+        return ""
+    selected = lines[:max_items]
+    if len(lines) > max_items:
+        selected.append(f"... y {len(lines) - max_items} más en Reportes/Resumen.txt")
+    return quote("\n".join(selected), safe="")
+
+
 def create_result_zip(
     job_dir: Path,
     output_dir: Path,
@@ -650,12 +661,19 @@ async def process(
         processed, review, errors = process_items(items, output_dir, mode)
         zip_path = create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode)
 
+        review_preview = [
+            f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
+            for item in review
+        ]
         headers = {
             "X-Lea-Processed": str(len(processed)),
             "X-Lea-Review": str(len(review)),
             "X-Lea-Ignored": str(len(ignored)),
             "X-Lea-Errors": str(len(errors)),
             "X-Lea-Mode": mode,
+            "X-Lea-Ignored-Preview": header_preview(ignored),
+            "X-Lea-Errors-Preview": header_preview(errors),
+            "X-Lea-Review-Preview": header_preview(review_preview),
         }
 
         # Clean the whole job folder after the response is sent.
