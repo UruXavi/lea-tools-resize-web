@@ -276,11 +276,11 @@ function expectedOutputs() {
 function updateModeHelp() {
   const label = resizeLabel();
   if (currentMode === 'resize') {
-    modeHelp.innerHTML = `<strong>Resize:</strong> mantiene el nombre base del archivo, convierte a JPG ${label}, centra en fondo elegido y marca baja resolución cuando corresponde.`;
+    modeHelp.innerHTML = `<strong>Resize:</strong> JPG ${label}, centrado y fondo elegido.`;
   } else if (currentMode === 'rename') {
-    modeHelp.innerHTML = '<strong>Solo renombrar:</strong> no cambia tamaño, formato ni calidad. Usa SKU del nombre de archivo o de la carpeta y genera P######-n.';
+    modeHelp.innerHTML = '<strong>Solo renombrar:</strong> genera P######-n sin tocar tamaño ni calidad.';
   } else {
-    modeHelp.innerHTML = `<strong>Renombrar + Resize:</strong> usa SKU de carpeta/archivo, genera P######-n y además convierte a JPG ${label} con fondo elegido.`;
+    modeHelp.innerHTML = `<strong>Renombrar + Resize:</strong> genera P######-n y JPG ${label}.`;
   }
 }
 
@@ -310,7 +310,7 @@ function selectionLimitIssues(totalBytes) {
 function renderPreflight(preview, limitIssues) {
   if (selectedFiles.length === 0) {
     preflightBox.className = 'preflight-box';
-    preflightBox.innerHTML = '<strong>Validación previa</strong><span>Elegí archivos para ver avisos antes de procesar.</span>';
+    preflightBox.innerHTML = '<strong>Validación</strong><span>Sin archivos todavía.</span>';
     return;
   }
 
@@ -319,21 +319,21 @@ function renderPreflight(preview, limitIssues) {
     messages.push(...limitIssues.map(issue => `Bloqueado: ${issue}`));
   }
   if (preview.ignored.length > 0) {
-    messages.push(`${preview.ignored.length} archivo(s) se ignorarían porque no tienen SKU/carpeta válida.`);
+    messages.push(`${preview.ignored.length} sin SKU/carpeta.`);
   }
   if (preview.zipCount > 0) {
-    messages.push(`${preview.zipCount} ZIP(s) se validan completo en servidor al procesar.`);
+    messages.push(`${preview.zipCount} ZIP(s) se validan en servidor.`);
   }
 
   if (messages.length === 0) {
     preflightBox.className = 'preflight-box ok';
-    preflightBox.innerHTML = '<strong>Validación previa OK</strong><span>No se detectan avisos en la selección actual.</span>';
+    preflightBox.innerHTML = '<strong>OK</strong><span>Listo para procesar.</span>';
     return;
   }
 
   const severity = limitIssues.length > 0 ? 'error' : 'warning';
   preflightBox.className = `preflight-box ${severity}`;
-  preflightBox.innerHTML = `<strong>Validación previa con avisos</strong>${messages.map(m => `<span>${escapeHtml(m)}</span>`).join('')}`;
+  preflightBox.innerHTML = `<strong>Avisos</strong>${messages.map(m => `<span>${escapeHtml(m)}</span>`).join('')}`;
 }
 
 function renderAll() {
@@ -362,7 +362,7 @@ function renderAll() {
     renderThumbPreview(preview);
     statusBox.className = 'status';
     statusBox.textContent = 'Esperando archivos.';
-    setState('', 'Esperando', 'Cargá imágenes para comenzar.');
+    setState('', 'Esperando', 'Cargá imágenes.');
     renderPreflight(preview, limitIssues);
     setStep('upload');
     return;
@@ -379,12 +379,12 @@ function renderAll() {
     setState('error', 'Límite superado', limitIssues.join(' · '));
   } else if (preview.ignored.length > 0) {
     statusBox.className = 'status warning';
-    statusBox.textContent = `${selectedFiles.length} archivo(s) listos · ${preview.ignored.length} podrían ignorarse por no tener SKU/carpeta.`;
-    setState('warning', 'Con avisos', `${preview.ignored.length} archivo(s) podrían ignorarse.`);
+    statusBox.textContent = `${selectedFiles.length} archivo(s) · ${preview.ignored.length} aviso(s).`;
+    setState('warning', 'Con avisos', `${preview.ignored.length} sin SKU/carpeta.`);
   } else {
     statusBox.className = 'status ok';
     statusBox.textContent = `${selectedFiles.length} archivo(s) listos · ${formatBytes(total)}`;
-    setState('ok', 'Listo', 'La tanda está pronta para procesar.');
+    setState('ok', 'Listo', 'Tanda pronta.');
   }
   setStep('upload');
 }
@@ -392,7 +392,7 @@ function renderAll() {
 function renderFileList(preview) {
   fileList.className = 'file-list';
   const invalidNames = new Set(preview.ignored.map(x => x.input));
-  const rows = selectedFiles.slice(0, 140).map(file => {
+  const rows = selectedFiles.slice(0, 80).map(file => {
     const name = fileDisplayName(file);
     const renameWarning = currentMode !== 'resize' && invalidNames.has(name)
       ? '<em class="file-warning">sin SKU/carpeta</em>'
@@ -400,7 +400,7 @@ function renderFileList(preview) {
     const zipTag = isZipFile(file) ? '<em class="file-warning">ZIP</em>' : '';
     return `<div class="file-row"><strong>${escapeHtml(name)} ${renameWarning} ${zipTag}</strong><span>${formatBytes(file.size)}</span></div>`;
   }).join('');
-  const extra = selectedFiles.length > 140 ? `<div class="file-row"><strong>+ ${selectedFiles.length - 140} archivos más</strong><span></span></div>` : '';
+  const extra = selectedFiles.length > 80 ? `<div class="file-row"><strong>+ ${selectedFiles.length - 80} archivos más</strong><span></span></div>` : '';
   fileList.innerHTML = rows + extra;
 }
 
@@ -413,20 +413,20 @@ function renderPreview(preview) {
   }
 
   previewList.className = 'preview-list';
-  const rows = preview.rows.slice(0, 120).map(row => {
+  const rows = preview.rows.slice(0, 40).map(row => {
     return `<div class="preview-row"><strong>${escapeHtml(row.input)} → ${escapeHtml(row.output)}</strong><span>${escapeHtml(row.note)}</span></div>`;
   }).join('');
-  const ignored = preview.ignored.slice(0, 30).map(row => {
+  const ignored = preview.ignored.slice(0, 12).map(row => {
     return `<div class="preview-row"><strong>${escapeHtml(row.input)}</strong><span>${escapeHtml(row.reason)}</span></div>`;
   }).join('');
   const sections = [];
   if (rows) sections.push(rows);
   if (ignored) sections.push(`<div class="issue-group"><h5>Se ignorarían</h5>${ignored}</div>`);
-  if (preview.rows.length > 120 || preview.ignored.length > 30) {
-    sections.push(`<div class="preview-row"><strong>Hay más resultados en la tanda completa.</strong><span>preview parcial</span></div>`);
+  if (preview.rows.length > 40 || preview.ignored.length > 12) {
+    sections.push(`<div class="preview-row"><strong>Hay más resultados en Reporte.xlsx.</strong><span>preview parcial</span></div>`);
   }
   if (preview.zipCount > 0) {
-    sections.push(`<div class="preview-row"><strong>Nota: el contenido de ZIP se valida completo al procesar.</strong><span>servidor</span></div>`);
+    sections.push(`<div class="preview-row"><strong>ZIP: se valida al procesar.</strong><span>servidor</span></div>`);
   }
   previewList.innerHTML = sections.join('');
 }
@@ -444,11 +444,11 @@ function renderThumbPreview(preview) {
   const ignoredByInput = new Map((preview.ignored || []).map(row => [row.input, row.reason]));
   const imageFiles = selectedFiles
     .filter(file => !isZipFile(file) && file.type && file.type.startsWith('image/'))
-    .slice(0, 12);
+    .slice(0, 8);
 
   if (imageFiles.length === 0) {
     thumbPreview.className = 'thumb-grid empty';
-    thumbPreview.textContent = selectedFiles.some(isZipFile) ? 'Los ZIP se previsualizan al procesar en servidor.' : 'Todavía no hay miniaturas.';
+    thumbPreview.textContent = selectedFiles.some(isZipFile) ? 'ZIP: preview al procesar.' : 'Sin miniaturas.';
     return;
   }
 
@@ -473,7 +473,7 @@ function renderThumbPreview(preview) {
   }).join('');
 
   if (selectedFiles.length > imageFiles.length) {
-    thumbPreview.innerHTML += `<div class="thumb-card more"><strong>+ ${selectedFiles.length - imageFiles.length}</strong><span>archivo(s) más en la tanda</span></div>`;
+    thumbPreview.innerHTML += `<div class="thumb-card more"><strong>+ ${selectedFiles.length - imageFiles.length}</strong><span>más</span></div>`;
   }
 }
 
@@ -494,7 +494,7 @@ function renderResult(result) {
 
   downloadBarActions.innerHTML = downloadHtml;
   downloadBarTitle.textContent = hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos';
-  downloadBarText.textContent = `${processed} procesada(s) · ${review} a revisar · ${ignored} ignorada(s) · ${errors} error(es)`;
+  downloadBarText.textContent = `${processed} procesadas · ${review} revisar · ${ignored} ignoradas · ${errors} errores`;
   downloadBar.classList.remove('hidden');
 
   let html = `
@@ -512,10 +512,13 @@ function renderResult(result) {
   if (result.ignored_preview && result.ignored_preview.length) html += issueGroup('Ignoradas', result.ignored_preview);
   if (result.errors_preview && result.errors_preview.length) html += issueGroup('Errores', result.errors_preview);
 
-  html += `<div class="issue-group"><h5>Disponibilidad</h5><div class="issue-row"><strong>Los archivos quedan disponibles temporalmente.</strong><span>${Number(result.expires_minutes || 90)} min</span></div></div>`;
+  html += `<div class="issue-group"><h5>Temporal</h5><div class="issue-row"><strong>Disponible por ${Number(result.expires_minutes || 90)} min.</strong><span></span></div></div>`;
 
   resultBox.className = 'result-box';
   resultBox.innerHTML = html;
+  if (downloadBar && !downloadBar.classList.contains('hidden')) {
+    downloadBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function issueGroup(title, content) {
@@ -636,8 +639,8 @@ processButton.addEventListener('click', async () => {
   resultBox.className = 'result-box muted';
   resultBox.textContent = 'Procesando tanda...';
   statusBox.className = 'status';
-  statusBox.textContent = 'Procesando... Esto puede demorar si la tanda es grande.';
-  setState('processing', 'Procesando', 'El servidor está preparando resultados y reportes.');
+  statusBox.textContent = 'Procesando...';
+  setState('processing', 'Procesando', 'Preparando ZIP y reportes.');
   setStep('process');
 
   try {
@@ -656,12 +659,12 @@ processButton.addEventListener('click', async () => {
 
     if (issues.length > 0) {
       statusBox.className = result.errors > 0 ? 'status error' : 'status warning';
-      statusBox.textContent = `Resultados listos: ${result.processed} procesada(s), ${issues.join(', ')}.`;
+      statusBox.textContent = `Listo: ${result.processed} procesadas, ${issues.join(', ')}.`;
       setState(result.errors > 0 ? 'error' : 'warning', 'Listo con avisos', issues.join(', '));
     } else {
       statusBox.className = 'status ok';
       statusBox.textContent = `Resultados listos correctamente: ${result.processed} procesada(s), sin ignoradas ni errores.`;
-      setState('ok', 'ZIP listo', 'Descargá el ZIP, el Excel o los reportes TXT.');
+      setState('ok', 'ZIP listo', 'Descarga arriba.');
     }
     setStep('download');
   } catch (error) {

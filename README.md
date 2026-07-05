@@ -1,56 +1,55 @@
-# Lea Tools - Resize & Rename Web v0.9
+# Lea Tools - Resize & Rename Web v1.0
 
-Versión web de Lea Tools - Resize & Rename Edition.
+Versión estable con interfaz compacta y enfocada en uso diario.
 
-## Funciones principales
+## Qué hace
 
-- Acceso con contraseña.
-- Tres modos de trabajo:
-  - Resize JPG.
-  - Solo renombrar `P######-n`.
-  - Renombrar `P######-n` + Resize JPG.
-- Motor de procesamiento: ImageMagick.
-- ZIP final con imágenes procesadas.
-- Reportes:
-  - `Resumen.txt`
-  - `BajaResolucion.txt`
-  - `Reporte.xlsx`
-- Botón “Cómo usar”.
-- Descargas visibles arriba después de procesar.
-- Preview de nombres esperados.
-- Miniaturas visuales de las primeras imágenes cargadas.
-- Opciones avanzadas por tanda:
-  - ancho de salida
-  - alto de salida
-  - calidad JPG
-  - fondo
-  - criterio de revisión por lado largo/lado corto
+- Resize de imágenes a JPG 1200x900 con fondo blanco.
+- Solo renombrar como `P######-n`.
+- Renombrar + resize.
+- Lee SKU desde nombre de archivo o nombre de carpeta.
+- Marca imágenes a revisar si lado largo < 800 o lado corto < 500.
+- Genera ZIP final con imágenes procesadas.
+- Genera reportes: `Resumen.txt`, `BajaResolucion.txt` y `Reporte.xlsx`.
 
-## Configuración oficial por defecto
+## Cambios v1.0
 
-- Salida: `1200x900`
-- Formato: JPG
-- Fondo: blanco
-- Calidad: 90
-- Revisión: lado largo `< 800` o lado corto `< 500`
-- Máximo de imágenes: 500
-- Máximo por tanda: 512 MB
+- Interfaz simplificada para evitar scroll innecesario.
+- Header compacto con estado, KPIs y acciones principales.
+- Descarga visible arriba al finalizar.
+- Textos reducidos y más directos.
+- Preview y archivos cargados quedan compactados en desplegables.
+- Resultado priorizado en pantalla.
+- Botón `Nueva tanda` para limpiar y arrancar otra vez.
+- Mantiene opciones avanzadas, pero ocultas por defecto.
 
 ## Contraseña
 
-La contraseña puede configurarse en Render con la variable de entorno:
+Por defecto:
 
-```text
-ACCESS_PASSWORD=Contenidos2026
-```
-
-Si no se configura variable, usa por defecto:
-
-```text
+```txt
 Contenidos2026
 ```
 
-## Probar local con Python
+En Render conviene configurarla como variable de entorno:
+
+```txt
+ACCESS_PASSWORD=Contenidos2026
+```
+
+## Render
+
+Este proyecto está pensado para deploy como Web Service con Docker.
+
+Render usa el `Dockerfile`, instala ImageMagick y ejecuta:
+
+```bash
+uvicorn app:app --host 0.0.0.0 --port 10000
+```
+
+## Local con Python
+
+Crear entorno:
 
 ```powershell
 python -m venv .venv
@@ -59,35 +58,4 @@ pip install -r requirements.txt
 python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
-Abrir:
-
-```text
-http://127.0.0.1:10000
-```
-
-Si se usa ImageMagick portable local, crear un archivo `magick_path.txt` con la ruta exacta de la carpeta donde está `magick.exe`.
-
-## Deploy en Render
-
-Este proyecto está preparado como Web Service con Docker.
-
-Flujo:
-
-```text
-GitHub → Render Web Service → Dockerfile → ImageMagick + FastAPI
-```
-
-En Render no se necesita `magick_path.txt`, porque ImageMagick se instala dentro del contenedor.
-
-## Archivos que no deben subirse
-
-El `.gitignore` excluye:
-
-```text
-.venv/
-__pycache__/
-tmp/
-uploads/
-outputs/
-magick_path.txt
-```
+Para ImageMagick portable local, usar `magick_path.txt` basado en `magick_path.example.txt`.
