@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -503,6 +503,21 @@ def sort_key_for_name(name: str) -> tuple[int, str]:
     return 0, name.lower()
 
 
+def sort_items(items: list[ImageItem], sort_order: str = "name") -> list[ImageItem]:
+    """Sort items consistently with the UI preview.
+
+    name   = natural-ish by filename, honoring -1/-2 suffixes.
+    folder = folder path first, then filename.
+    size   = smaller files first, then filename.
+    """
+    sort_order = (sort_order or "name").lower().strip()
+    if sort_order == "folder":
+        return sorted(items, key=lambda item: ("/".join(path_parts(item.original_name)[:-1]).lower(), sort_key_for_name(item.original_name)))
+    if sort_order == "size":
+        return sorted(items, key=lambda item: (item.path.stat().st_size if item.path.exists() else 0, sort_key_for_name(item.original_name)))
+    return sorted(items, key=lambda item: sort_key_for_name(item.original_name))
+
+
 def sku_from_folder_or_filename(original_name: str) -> Optional[str]:
     parts = path_parts(original_name)
     if len(parts) > 1:
@@ -522,7 +537,7 @@ def sku_from_folder_or_filename(original_name: str) -> Optional[str]:
     return None
 
 
-def assign_output_names(items: list[ImageItem], mode: str, ignored: list[str]) -> list[ImageItem]:
+def assign_output_names(items: list[ImageItem], mode: str, ignored: list[str], sort_order: str = "name") -> list[ImageItem]:
     if mode in {"rename", "rename_resize"}:
         grouped: dict[str, list[ImageItem]] = {}
         valid: list[ImageItem] = []
@@ -535,15 +550,16 @@ def assign_output_names(items: list[ImageItem], mode: str, ignored: list[str]) -
             valid.append(item)
 
         for sku in sorted(grouped.keys()):
-            ordered = sorted(grouped[sku], key=lambda x: sort_key_for_name(x.original_name))
+            ordered = sort_items(grouped[sku], sort_order)
             for index, item in enumerate(ordered, start=1):
                 ext = ".jpg" if mode == "rename_resize" else original_suffix(item)
                 item.output_name = f"P{sku}-{index}{ext}"
         return valid
 
-    for item in items:
+    ordered_items = sort_items(items, sort_order)
+    for item in ordered_items:
         item.output_name = f"{sanitize_output_base(filename_stem_from_original(item.original_name))}.jpg"
-    return items
+    return ordered_items
 
 
 def write_text(path: Path, lines: Iterable[str]) -> None:
@@ -603,8 +619,8 @@ def process_items(items: list[ImageItem], output_dir: Path, mode: str, config: R
 
 def mode_label(mode: str) -> str:
     labels = {
-        "resize": "Resize 1200x900 JPG",
-        "rename": "Renombrar P######-n",
+        "resize": "Resize JPG",
+        "rename": "Solo renombrar P######-n",
         "rename_resize": "Renombrar P######-n + Resize",
     }
     return labels.get(mode, mode)
@@ -992,12 +1008,16 @@ async def process(
     min_short_side: int = Form(MIN_SHORT_SIDE),
     jpeg_quality: int = Form(int(JPEG_QUALITY)),
     background_color: str = Form("white"),
+    sort_order: str = Form("name"),
 ):
     if not is_authorized(request):
         return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado. Volvé a ingresar la clave."})
 
     if mode not in {"resize", "rename", "rename_resize"}:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Modo inválido."})
+
+    if sort_order not in {"name", "folder", "size"}:
+        sort_order = "name"
 
     config = build_resize_config(output_width, output_height, min_long_side, min_short_side, jpeg_quality, background_color)
 
@@ -1021,7 +1041,7 @@ async def process(
         if not items:
             raise ProcessingError("No se recibieron imágenes válidas para procesar.")
 
-        items = assign_output_names(items, mode, ignored)
+        items = assign_output_names(items, mode, ignored, sort_order)
         if not items:
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
 
@@ -1041,6 +1061,7 @@ async def process(
             "mode_label": mode_label(mode),
             "config_label": "Renombrado sin resize" if mode == "rename" else config_output_label(config),
             "review_label": "No aplica" if mode == "rename" else config_review_label(config),
+            "sort_order": sort_order,
             "processed": len(processed),
             "review": len(review),
             "ignored": len(ignored),

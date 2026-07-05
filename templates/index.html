@@ -47,7 +47,7 @@
               <p class="eyebrow">Carga</p>
               <h2>Subir imágenes, carpeta o ZIP</h2>
             </div>
-            <span class="config-pill">{{ output_width }}×{{ output_height }} JPG</span>
+            <span class="config-pill official-pill">Tienda Volar - Tienda Inglesa · {{ output_width }}×{{ output_height }} JPG</span>
           </div>
 
           <div class="upload-grid">
@@ -87,7 +87,7 @@
             </div>
           </div>
 
-          <div class="process-layout">
+          <div class="process-layout v15-process-layout">
             <div class="mode-area">
               <label class="field-label" for="modeSelect">Qué querés hacer</label>
               <select class="mode-select" id="modeSelect">
@@ -98,9 +98,34 @@
               <div class="mode-help" id="modeHelp">Convierte a JPG 1200×900 con fondo blanco.</div>
             </div>
 
-            <div class="preflight-box" id="preflightBox"><strong>Validación</strong><span>Sin archivos todavía.</span></div>
+            <div class="mode-area">
+              <label class="field-label" for="presetSelect">Preset rápido</label>
+              <select class="mode-select" id="presetSelect">
+                <option value="official">Tienda Volar - Tienda Inglesa</option>
+                <option value="square1000">Cuadrada 1000×1000 JPG</option>
+                <option value="resize1600">Alta 1600×1200 JPG</option>
+                <option value="renameOnly">Solo rename original</option>
+                <option value="custom">Personalizado</option>
+              </select>
+              <div class="mode-help">El oficial queda como base segura para el equipo.</div>
+            </div>
 
-            <button id="processButton" class="primary" disabled>Procesar</button>
+            <div class="mode-area">
+              <label class="field-label" for="sortOrderSelect">Orden del rename</label>
+              <select class="mode-select" id="sortOrderSelect">
+                <option value="name">Por nombre</option>
+                <option value="folder">Por carpeta</option>
+                <option value="size">Por peso</option>
+              </select>
+              <div class="mode-help">Define P######-1, P######-2, etc.</div>
+            </div>
+
+            <div class="preflight-box smart-preflight" id="preflightBox"><strong>Validación</strong><span>Sin archivos todavía.</span></div>
+
+            <div class="process-actions-v15">
+              <button id="validateButton" class="ghost validate-button" type="button" disabled>Validar</button>
+              <button id="processButton" class="primary" disabled>Procesar</button>
+            </div>
           </div>
         </section>
 
@@ -153,6 +178,7 @@
             <div class="kpi"><span>Avisos</span><strong id="kpiWarnings">0</strong></div>
             <div class="kpi"><span>Peso</span><strong id="kpiSize">0 MB</strong></div>
           </div>
+          <div class="ready-card" id="readyCard">Cargá archivos para ver el resumen de la tanda.</div>
         </section>
 
         <section class="card preview-card">
@@ -190,6 +216,8 @@
         <div class="help-item"><strong>Reportes</strong><p>El ZIP trae Resumen.txt, BajaResolucion.txt y Reporte.xlsx con filtros para revisar.</p></div>
         <div class="help-item"><strong>Compartir resumen</strong><p>Al finalizar podés copiar el resumen para pegarlo en Teams o correo.</p></div>
         <div class="help-item"><strong>Configuración</strong><p>Podés recordar opciones personalizadas en este navegador o volver a la configuración oficial.</p></div>
+        <div class="help-item"><strong>Orden del rename</strong><p>Elegí si P######-1, P######-2 se asigna por nombre, carpeta o peso del archivo.</p></div>
+        <div class="help-item"><strong>Preset oficial</strong><p>Usá “Tienda Volar - Tienda Inglesa” para volver a 1200×900 JPG, fondo blanco y revisión 800/500.</p></div>
       </div>
     </div>
   </div>

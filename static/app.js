@@ -45,9 +45,14 @@ const selectionHint = document.getElementById('selectionHint');
 const saveConfigButton = document.getElementById('saveConfigButton');
 const forgetConfigButton = document.getElementById('forgetConfigButton');
 const advancedSavedStatus = document.getElementById('advancedSavedStatus');
+const presetSelect = document.getElementById('presetSelect');
+const sortOrderSelect = document.getElementById('sortOrderSelect');
+const validateButton = document.getElementById('validateButton');
+const readyCard = document.getElementById('readyCard');
 
 let selectedFiles = [];
 let currentMode = 'resize';
+let currentSortOrder = 'name';
 let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
@@ -264,6 +269,66 @@ function resizeLabel() {
   return `${config.outputWidth}x${config.outputHeight}`;
 }
 
+function applyPreset(value) {
+  if (!value || value === 'custom') return;
+  if (value === 'official') {
+    currentMode = 'resize';
+    modeSelect.value = currentMode;
+    outputWidthInput.value = LEA_CONFIG.outputWidth || 1200;
+    outputHeightInput.value = LEA_CONFIG.outputHeight || 900;
+    jpegQualityInput.value = LEA_CONFIG.jpegQuality || 90;
+    backgroundColorInput.value = LEA_CONFIG.backgroundColor || '#ffffff';
+    minLongInput.value = LEA_CONFIG.minLongSide || 800;
+    minShortInput.value = LEA_CONFIG.minShortSide || 500;
+  } else if (value === 'square1000') {
+    currentMode = 'resize';
+    modeSelect.value = currentMode;
+    outputWidthInput.value = 1000;
+    outputHeightInput.value = 1000;
+    jpegQualityInput.value = 90;
+    backgroundColorInput.value = '#ffffff';
+    minLongInput.value = 800;
+    minShortInput.value = 500;
+  } else if (value === 'resize1600') {
+    currentMode = 'resize';
+    modeSelect.value = currentMode;
+    outputWidthInput.value = 1600;
+    outputHeightInput.value = 1200;
+    jpegQualityInput.value = 92;
+    backgroundColorInput.value = '#ffffff';
+    minLongInput.value = 1000;
+    minShortInput.value = 700;
+  } else if (value === 'renameOnly') {
+    currentMode = 'rename';
+    modeSelect.value = currentMode;
+  }
+  resetResultState();
+  renderAll();
+}
+
+function syncPresetToConfig() {
+  if (!presetSelect) return;
+  const config = getAdvancedConfig();
+  const official = advancedIsOfficial(config);
+  if (currentMode === 'rename') {
+    presetSelect.value = 'renameOnly';
+  } else if (official && currentMode === 'resize') {
+    presetSelect.value = 'official';
+  } else if (currentMode === 'resize' && config.outputWidth === 1000 && config.outputHeight === 1000 && config.jpegQuality === 90 && config.backgroundColor.toLowerCase() === '#ffffff') {
+    presetSelect.value = 'square1000';
+  } else if (currentMode === 'resize' && config.outputWidth === 1600 && config.outputHeight === 1200) {
+    presetSelect.value = 'resize1600';
+  } else {
+    presetSelect.value = 'custom';
+  }
+}
+
+function sortOrderLabel() {
+  if (currentSortOrder === 'folder') return 'por carpeta';
+  if (currentSortOrder === 'size') return 'por peso';
+  return 'por nombre';
+}
+
 
 function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return '';
@@ -405,32 +470,76 @@ function sortKeyForName(file) {
   return `${String(order).padStart(8, '0')}|${fileDisplayName(file).toLowerCase()}`;
 }
 
+function folderKey(file) {
+  const parts = pathParts(fileDisplayName(file));
+  return parts.slice(0, -1).join('/').toLowerCase();
+}
+
+function compareFiles(a, b) {
+  if (currentSortOrder === 'folder') {
+    return `${folderKey(a)}|${sortKeyForName(a)}`.localeCompare(`${folderKey(b)}|${sortKeyForName(b)}`);
+  }
+  if (currentSortOrder === 'size') {
+    const sizeDiff = (a.size || 0) - (b.size || 0);
+    return sizeDiff !== 0 ? sizeDiff : sortKeyForName(a).localeCompare(sortKeyForName(b));
+  }
+  return sortKeyForName(a).localeCompare(sortKeyForName(b));
+}
+
+function outputNameWithCollisionTracking(desired, used, duplicateAdjustments, input) {
+  let output = desired;
+  let counter = 2;
+  const stem = stripExtension(desired);
+  const desiredExt = extension(desired);
+  while (used.has(output.toLowerCase())) {
+    output = `${stem}-${counter}${desiredExt}`;
+    counter++;
+  }
+  if (output !== desired) {
+    duplicateAdjustments.push({ input, desired, output, reason: 'nombre final repetido ajustado' });
+  }
+  used.add(output.toLowerCase());
+  return output;
+}
+
+function duplicateUploadWarnings(files) {
+  const seen = new Map();
+  const warnings = [];
+  for (const file of files) {
+    const name = fileDisplayName(file);
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      warnings.push({ input: name, reason: 'archivo repetido en la selección' });
+    } else {
+      seen.set(key, true);
+    }
+  }
+  return warnings;
+}
+
 function expectedOutputs() {
-  if (selectedFiles.length === 0) return { rows: [], ignored: [], zipCount: 0 };
+  if (selectedFiles.length === 0) return { rows: [], ignored: [], zipCount: 0, duplicates: [], uploadDuplicates: [] };
 
   const rows = [];
   const ignored = [];
+  const duplicates = [];
+  const uploadDuplicates = duplicateUploadWarnings(selectedFiles);
   const zips = selectedFiles.filter(isZipFile);
-  const normalFiles = selectedFiles.filter(file => !isZipFile(file));
+  const normalFiles = selectedFiles.filter(file => !isZipFile(file)).slice().sort(compareFiles);
 
   if (currentMode === 'resize') {
     const used = new Set();
     for (const file of normalFiles) {
       const input = fileDisplayName(file);
       const base = sanitizeOutputBase(filenameStemFromDisplay(input));
-      let output = `${base}.jpg`;
-      let counter = 2;
-      while (used.has(output.toLowerCase())) {
-        output = `${base}-${counter}.jpg`;
-        counter++;
-      }
-      used.add(output.toLowerCase());
+      const desired = `${base}.jpg`;
+      const output = outputNameWithCollisionTracking(desired, used, duplicates, input);
       rows.push({ input, output, note: resizeLabel() });
     }
     for (const zip of zips) {
       rows.push({ input: fileDisplayName(zip), output: 'Se valida dentro del servidor', note: 'zip' });
     }
-    return { rows, ignored, zipCount: zips.length };
+    return { rows, ignored, zipCount: zips.length, duplicates, uploadDuplicates };
   }
 
   const grouped = new Map();
@@ -446,19 +555,13 @@ function expectedOutputs() {
 
   const used = new Set();
   for (const sku of Array.from(grouped.keys()).sort()) {
-    const files = grouped.get(sku).sort((a, b) => sortKeyForName(a).localeCompare(sortKeyForName(b)));
+    const files = grouped.get(sku).slice().sort(compareFiles);
     files.forEach((file, index) => {
       const input = fileDisplayName(file);
       const desiredExt = currentMode === 'rename_resize' ? '.jpg' : extension(input);
-      let output = `P${sku}-${index + 1}${desiredExt}`;
-      let counter = 2;
-      const stem = stripExtension(output);
-      while (used.has(output.toLowerCase())) {
-        output = `${stem}-${counter}${desiredExt}`;
-        counter++;
-      }
-      used.add(output.toLowerCase());
-      rows.push({ input, output, note: digitsFromFolderOrName(file).source });
+      const desired = `P${sku}-${index + 1}${desiredExt}`;
+      const output = outputNameWithCollisionTracking(desired, used, duplicates, input);
+      rows.push({ input, output, note: `${digitsFromFolderOrName(file).source} · ${sortOrderLabel()}` });
     });
   }
 
@@ -466,13 +569,13 @@ function expectedOutputs() {
     rows.push({ input: fileDisplayName(zip), output: 'Se valida dentro del servidor', note: 'zip' });
   }
 
-  return { rows, ignored, zipCount: zips.length };
+  return { rows, ignored, zipCount: zips.length, duplicates, uploadDuplicates };
 }
 
 function updateModeHelp() {
   const label = resizeLabel();
   if (currentMode === 'resize') {
-    modeHelp.innerHTML = `<strong>Resize:</strong> JPG ${label}, centrado y fondo elegido.`;
+    modeHelp.innerHTML = `<strong>Resize:</strong> JPG ${label}, centrado y fondo elegido. Oficial: Tienda Volar - Tienda Inglesa.`;
   } else if (currentMode === 'rename') {
     modeHelp.innerHTML = '<strong>Solo renombrar:</strong> genera P######-n sin tocar tamaño ni calidad.';
   } else {
@@ -510,37 +613,40 @@ function renderPreflight(preview, limitIssues) {
     return;
   }
 
+  const expected = preview.rows.length;
+  const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
   const messages = [];
-  if (limitIssues.length > 0) {
-    messages.push(...limitIssues.map(issue => `Bloqueado: ${issue}`));
-  }
-  if (preview.ignored.length > 0) {
-    messages.push(`${preview.ignored.length} sin SKU/carpeta.`);
-  }
-  if (preview.zipCount > 0) {
-    messages.push(`${preview.zipCount} ZIP(s) se validan en servidor.`);
-  }
+  if (limitIssues.length > 0) messages.push(...limitIssues.map(issue => `Bloqueado: ${issue}`));
+  if (preview.ignored.length > 0) messages.push(`${preview.ignored.length} sin SKU/carpeta.`);
+  if ((preview.duplicates || []).length > 0) messages.push(`${preview.duplicates.length} nombre(s) final(es) ajustados por repetidos.`);
+  if ((preview.uploadDuplicates || []).length > 0) messages.push(`${preview.uploadDuplicates.length} archivo(s) con nombre repetido.`);
+  if (preview.zipCount > 0) messages.push(`${preview.zipCount} ZIP(s) se validan en servidor.`);
+
+  const base = `<strong>${expected} listas para procesar</strong><span>${formatBytes(total)} · ${currentMode === 'rename' ? 'sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</span>`;
 
   if (messages.length === 0) {
     preflightBox.className = 'preflight-box ok';
-    preflightBox.innerHTML = '<strong>OK</strong><span>Listo para procesar.</span>';
+    preflightBox.innerHTML = `${base}<span>Todo OK para procesar.</span>`;
     return;
   }
 
   const severity = limitIssues.length > 0 ? 'error' : 'warning';
   preflightBox.className = `preflight-box ${severity}`;
-  preflightBox.innerHTML = `<strong>Avisos</strong>${messages.map(m => `<span>${escapeHtml(m)}</span>`).join('')}`;
+  preflightBox.innerHTML = `${base}${messages.map(m => `<span>${escapeHtml(m)}</span>`).join('')}`;
 }
 
 function renderAll() {
   updateAdvancedSummary();
   updateModeHelp();
+  syncPresetToConfig();
   const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
   const preview = expectedOutputs();
   const limitIssues = selectionLimitIssues(total);
-  const warningCount = preview.ignored.length + limitIssues.length;
+  const warningCount = preview.ignored.length + limitIssues.length + (preview.duplicates || []).length + (preview.uploadDuplicates || []).length;
 
   processButton.disabled = selectedFiles.length === 0 || limitIssues.length > 0;
+  if (validateButton) validateButton.disabled = selectedFiles.length === 0;
+  processButton.textContent = preview.rows.length > 0 ? `Procesar ${preview.rows.length} imagen(es)` : 'Procesar';
   clearButton.disabled = selectedFiles.length === 0;
   if (removeWarningsButton) removeWarningsButton.disabled = preview.ignored.length === 0;
   if (selectionHint) selectionHint.textContent = preview.ignored.length > 0 ? `${preview.ignored.length} archivo(s) con aviso.` : 'Podés sacar archivos puntuales con ×.';
@@ -551,6 +657,11 @@ function renderAll() {
   kpiSize.textContent = formatBytes(total);
   fileSummary.textContent = selectedFiles.length ? `${selectedFiles.length} archivo(s)` : 'Sin archivos';
   previewSummary.textContent = `${preview.rows.length} resultado(s)`;
+  if (readyCard) {
+    readyCard.innerHTML = selectedFiles.length === 0
+      ? 'Cargá archivos para ver el resumen de la tanda.'
+      : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</em>`;
+  }
 
   if (selectedFiles.length === 0) {
     fileList.className = 'file-list empty';
@@ -622,6 +733,14 @@ function renderPreview(preview) {
   const sections = [];
   if (rows) sections.push(rows);
   if (ignored) sections.push(`<div class="issue-group"><h5>Se ignorarían</h5>${ignored}</div>`);
+  if (preview.duplicates && preview.duplicates.length) {
+    const duplicateRows = preview.duplicates.slice(0, 12).map(row => `<div class="preview-row"><strong>${escapeHtml(row.desired)} → ${escapeHtml(row.output)}</strong><span>${escapeHtml(row.reason)}</span></div>`).join('');
+    sections.push(`<div class="issue-group"><h5>Nombres ajustados</h5>${duplicateRows}</div>`);
+  }
+  if (preview.uploadDuplicates && preview.uploadDuplicates.length) {
+    const uploadRows = preview.uploadDuplicates.slice(0, 8).map(row => `<div class="preview-row"><strong>${escapeHtml(row.input)}</strong><span>${escapeHtml(row.reason)}</span></div>`).join('');
+    sections.push(`<div class="issue-group"><h5>Posibles duplicados</h5>${uploadRows}</div>`);
+  }
   if (preview.rows.length > 40 || preview.ignored.length > 12) {
     sections.push(`<div class="preview-row"><strong>Hay más resultados en Reporte.xlsx.</strong><span>preview parcial</span></div>`);
   }
@@ -742,6 +861,36 @@ function decodeHeaderPreview(value) {
   }
 }
 
+function validateOnly() {
+  const preview = expectedOutputs();
+  const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+  const limitIssues = selectionLimitIssues(total);
+  const hasIssues = limitIssues.length || preview.ignored.length || (preview.duplicates || []).length || (preview.uploadDuplicates || []).length || preview.zipCount;
+  hideDownloadBar();
+  statusBox.className = hasIssues ? 'status warning' : 'status ok';
+  statusBox.textContent = hasIssues ? 'Validación lista con avisos.' : 'Validación lista sin avisos.';
+  setState(hasIssues ? 'warning' : 'ok', 'Validación lista', hasIssues ? 'Revisá avisos antes de procesar.' : 'Todo OK para procesar.');
+  setStep('process');
+
+  const rows = [
+    `<div class="result-summary-grid preflight-result-grid">`,
+    `<div class="result-metric ok"><span>✅</span><strong>${preview.rows.length}</strong><small>Listas</small></div>`,
+    `<div class="result-metric warning"><span>⚠️</span><strong>${preview.ignored.length}</strong><small>Con aviso</small></div>`,
+    `<div class="result-metric muted"><span>↔</span><strong>${(preview.duplicates || []).length}</strong><small>Ajustes</small></div>`,
+    `<div class="result-metric error"><span>⛔</span><strong>${limitIssues.length}</strong><small>Bloqueos</small></div>`,
+    `</div>`,
+    `<div class="result-title">Validación previa · ${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'}</div>`,
+    `<div class="result-config">${formatBytes(total)} · orden ${sortOrderLabel()} · preset ${presetSelect ? presetSelect.options[presetSelect.selectedIndex].text : 'personalizado'}</div>`
+  ];
+  if (limitIssues.length) rows.push(issueGroup('Bloqueos', limitIssues));
+  if (preview.ignored.length) rows.push(issueGroup('Se ignorarían', preview.ignored.map(x => `${x.input} | ${x.reason}`)));
+  if ((preview.duplicates || []).length) rows.push(issueGroup('Nombres ajustados', preview.duplicates.map(x => `${x.desired} -> ${x.output}`)));
+  if ((preview.uploadDuplicates || []).length) rows.push(issueGroup('Archivos repetidos', preview.uploadDuplicates.map(x => `${x.input} | ${x.reason}`)));
+  if (preview.zipCount) rows.push(issueGroup('ZIP', [`${preview.zipCount} ZIP(s) se validan definitivamente al procesar.`]));
+  resultBox.className = 'result-box';
+  resultBox.innerHTML = rows.join('');
+}
+
 function openHelp() {
   helpModal.classList.remove('hidden');
 }
@@ -786,6 +935,13 @@ document.addEventListener('keydown', event => {
 resetAdvancedButton.addEventListener('click', resetAdvancedConfig);
 if (saveConfigButton) saveConfigButton.addEventListener('click', saveAdvancedConfig);
 if (forgetConfigButton) forgetConfigButton.addEventListener('click', forgetAdvancedConfig);
+if (presetSelect) presetSelect.addEventListener('change', event => applyPreset(event.target.value));
+if (sortOrderSelect) sortOrderSelect.addEventListener('change', event => {
+  currentSortOrder = event.target.value || 'name';
+  resetResultState();
+  renderAll();
+});
+if (validateButton) validateButton.addEventListener('click', validateOnly);
 if (clearHistoryButton) {
   clearHistoryButton.addEventListener('click', () => {
     processHistory = [];
@@ -853,6 +1009,7 @@ processButton.addEventListener('click', async () => {
   data.append('min_short_side', advanced.minShortSide);
   data.append('jpeg_quality', advanced.jpegQuality);
   data.append('background_color', advanced.backgroundColor);
+  data.append('sort_order', currentSortOrder);
 
   hideDownloadBar();
   processButton.disabled = true;
