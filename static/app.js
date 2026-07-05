@@ -29,10 +29,69 @@ const downloadBarTitle = document.getElementById('downloadBarTitle');
 const downloadBarText = document.getElementById('downloadBarText');
 const downloadBarActions = document.getElementById('downloadBarActions');
 const preflightBox = document.getElementById('preflightBox');
+const thumbPreview = document.getElementById('thumbPreview');
+const advancedSummary = document.getElementById('advancedSummary');
+const outputWidthInput = document.getElementById('outputWidthInput');
+const outputHeightInput = document.getElementById('outputHeightInput');
+const jpegQualityInput = document.getElementById('jpegQualityInput');
+const backgroundColorInput = document.getElementById('backgroundColorInput');
+const minLongInput = document.getElementById('minLongInput');
+const minShortInput = document.getElementById('minShortInput');
+const resetAdvancedButton = document.getElementById('resetAdvancedButton');
 
 let selectedFiles = [];
 let currentMode = 'resize';
-const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512 };
+let thumbUrls = [];
+const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+
+function clampNumber(value, min, max, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+function getAdvancedConfig() {
+  return {
+    outputWidth: clampNumber(outputWidthInput.value, 100, 5000, LEA_CONFIG.outputWidth || 1200),
+    outputHeight: clampNumber(outputHeightInput.value, 100, 5000, LEA_CONFIG.outputHeight || 900),
+    jpegQuality: clampNumber(jpegQualityInput.value, 1, 100, LEA_CONFIG.jpegQuality || 90),
+    backgroundColor: backgroundColorInput.value || LEA_CONFIG.backgroundColor || '#ffffff',
+    minLongSide: clampNumber(minLongInput.value, 1, 5000, LEA_CONFIG.minLongSide || 800),
+    minShortSide: clampNumber(minShortInput.value, 1, 5000, LEA_CONFIG.minShortSide || 500)
+  };
+}
+
+function resetAdvancedConfig() {
+  outputWidthInput.value = LEA_CONFIG.outputWidth || 1200;
+  outputHeightInput.value = LEA_CONFIG.outputHeight || 900;
+  jpegQualityInput.value = LEA_CONFIG.jpegQuality || 90;
+  backgroundColorInput.value = LEA_CONFIG.backgroundColor || '#ffffff';
+  minLongInput.value = LEA_CONFIG.minLongSide || 800;
+  minShortInput.value = LEA_CONFIG.minShortSide || 500;
+  resetResultState();
+  renderAll();
+}
+
+function advancedIsOfficial(config) {
+  return config.outputWidth === (LEA_CONFIG.outputWidth || 1200)
+    && config.outputHeight === (LEA_CONFIG.outputHeight || 900)
+    && config.jpegQuality === (LEA_CONFIG.jpegQuality || 90)
+    && config.backgroundColor.toLowerCase() === String(LEA_CONFIG.backgroundColor || '#ffffff').toLowerCase()
+    && config.minLongSide === (LEA_CONFIG.minLongSide || 800)
+    && config.minShortSide === (LEA_CONFIG.minShortSide || 500);
+}
+
+function updateAdvancedSummary() {
+  const config = getAdvancedConfig();
+  const label = `${config.outputWidth}x${config.outputHeight} · calidad ${config.jpegQuality} · revisión ${config.minLongSide}/${config.minShortSide}`;
+  advancedSummary.textContent = advancedIsOfficial(config) ? `Oficial: ${label}` : `Personalizado: ${label}`;
+}
+
+function resizeLabel() {
+  const config = getAdvancedConfig();
+  return `${config.outputWidth}x${config.outputHeight}`;
+}
+
 
 function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return '';
@@ -170,7 +229,7 @@ function expectedOutputs() {
         counter++;
       }
       used.add(output.toLowerCase());
-      rows.push({ input, output, note: 'resize' });
+      rows.push({ input, output, note: resizeLabel() });
     }
     for (const zip of zips) {
       rows.push({ input: fileDisplayName(zip), output: 'Se valida dentro del servidor', note: 'zip' });
@@ -215,12 +274,13 @@ function expectedOutputs() {
 }
 
 function updateModeHelp() {
+  const label = resizeLabel();
   if (currentMode === 'resize') {
-    modeHelp.innerHTML = '<strong>Resize:</strong> mantiene el nombre base del archivo, convierte a JPG 1200x900, centra en fondo blanco y marca baja resolución cuando corresponde.';
+    modeHelp.innerHTML = `<strong>Resize:</strong> mantiene el nombre base del archivo, convierte a JPG ${label}, centra en fondo elegido y marca baja resolución cuando corresponde.`;
   } else if (currentMode === 'rename') {
     modeHelp.innerHTML = '<strong>Solo renombrar:</strong> no cambia tamaño, formato ni calidad. Usa SKU del nombre de archivo o de la carpeta y genera P######-n.';
   } else {
-    modeHelp.innerHTML = '<strong>Renombrar + Resize:</strong> usa SKU de carpeta/archivo, genera P######-n y además convierte a JPG 1200x900 con fondo blanco.';
+    modeHelp.innerHTML = `<strong>Renombrar + Resize:</strong> usa SKU de carpeta/archivo, genera P######-n y además convierte a JPG ${label} con fondo elegido.`;
   }
 }
 
@@ -277,6 +337,7 @@ function renderPreflight(preview, limitIssues) {
 }
 
 function renderAll() {
+  updateAdvancedSummary();
   updateModeHelp();
   const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
   const preview = expectedOutputs();
@@ -298,6 +359,7 @@ function renderAll() {
     fileList.textContent = 'Sin archivos seleccionados.';
     previewList.className = 'preview-list empty';
     previewList.textContent = 'Todavía no hay preview.';
+    renderThumbPreview(preview);
     statusBox.className = 'status';
     statusBox.textContent = 'Esperando archivos.';
     setState('', 'Esperando', 'Cargá imágenes para comenzar.');
@@ -308,6 +370,7 @@ function renderAll() {
 
   renderFileList(preview);
   renderPreview(preview);
+  renderThumbPreview(preview);
   renderPreflight(preview, limitIssues);
 
   if (limitIssues.length > 0) {
@@ -345,6 +408,7 @@ function renderPreview(preview) {
   if (preview.rows.length === 0 && preview.ignored.length === 0) {
     previewList.className = 'preview-list empty';
     previewList.textContent = 'Todavía no hay preview.';
+    renderThumbPreview(preview);
     return;
   }
 
@@ -365,6 +429,52 @@ function renderPreview(preview) {
     sections.push(`<div class="preview-row"><strong>Nota: el contenido de ZIP se valida completo al procesar.</strong><span>servidor</span></div>`);
   }
   previewList.innerHTML = sections.join('');
+}
+
+
+function clearThumbUrls() {
+  for (const url of thumbUrls) URL.revokeObjectURL(url);
+  thumbUrls = [];
+}
+
+function renderThumbPreview(preview) {
+  clearThumbUrls();
+  if (!thumbPreview) return;
+  const outputByInput = new Map((preview.rows || []).map(row => [row.input, row.output]));
+  const ignoredByInput = new Map((preview.ignored || []).map(row => [row.input, row.reason]));
+  const imageFiles = selectedFiles
+    .filter(file => !isZipFile(file) && file.type && file.type.startsWith('image/'))
+    .slice(0, 12);
+
+  if (imageFiles.length === 0) {
+    thumbPreview.className = 'thumb-grid empty';
+    thumbPreview.textContent = selectedFiles.some(isZipFile) ? 'Los ZIP se previsualizan al procesar en servidor.' : 'Todavía no hay miniaturas.';
+    return;
+  }
+
+  thumbPreview.className = 'thumb-grid';
+  thumbPreview.innerHTML = imageFiles.map(file => {
+    const input = fileDisplayName(file);
+    const url = URL.createObjectURL(file);
+    thumbUrls.push(url);
+    const ignoredReason = ignoredByInput.get(input);
+    const output = outputByInput.get(input) || (ignoredReason ? 'Se ignoraría' : 'Salida estimada');
+    const tag = ignoredReason ? ignoredReason : (currentMode === 'resize' ? resizeLabel() : 'OK');
+    return `
+      <div class="thumb-card">
+        <div class="thumb-image"><img src="${url}" alt=""></div>
+        <div class="thumb-info">
+          <strong>${escapeHtml(input)}</strong>
+          <span>${escapeHtml(output)}</span>
+          <em class="${ignoredReason ? 'bad' : ''}">${escapeHtml(tag)}</em>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (selectedFiles.length > imageFiles.length) {
+    thumbPreview.innerHTML += `<div class="thumb-card more"><strong>+ ${selectedFiles.length - imageFiles.length}</strong><span>archivo(s) más en la tanda</span></div>`;
+  }
 }
 
 function renderResult(result) {
@@ -394,7 +504,7 @@ function renderResult(result) {
       <div class="result-metric muted"><span>⛔</span><strong>${ignored}</strong><small>Ignoradas</small></div>
       <div class="result-metric error"><span>❌</span><strong>${errors}</strong><small>Errores</small></div>
     </div>
-    <div class="result-title">${hasIssues ? 'Resultado listo con avisos' : 'Resultado listo sin avisos'} · ${escapeHtml(result.mode_label || '')}</div>
+    <div class="result-title">${hasIssues ? 'Resultado listo con avisos' : 'Resultado listo sin avisos'} · ${escapeHtml(result.mode_label || '')}</div><div class="result-config">${escapeHtml(result.config_label || '')} · ${escapeHtml(result.review_label || '')}</div>
   `;
 
   if (result.processed_preview && result.processed_preview.length) html += issueGroup('Procesadas / preview', result.processed_preview);
@@ -452,6 +562,14 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !helpModal.classList.contains('hidden')) closeHelp();
 });
 
+[outputWidthInput, outputHeightInput, jpegQualityInput, backgroundColorInput, minLongInput, minShortInput].forEach(input => {
+  input.addEventListener('input', () => {
+    resetResultState();
+    renderAll();
+  });
+});
+resetAdvancedButton.addEventListener('click', resetAdvancedConfig);
+
 modeSelect.addEventListener('change', event => {
   currentMode = event.target.value;
   resetResultState();
@@ -504,6 +622,13 @@ processButton.addEventListener('click', async () => {
     data.append('files', file, fileDisplayName(file));
   }
   data.append('mode', currentMode);
+  const advanced = getAdvancedConfig();
+  data.append('output_width', advanced.outputWidth);
+  data.append('output_height', advanced.outputHeight);
+  data.append('min_long_side', advanced.minLongSide);
+  data.append('min_short_side', advanced.minShortSide);
+  data.append('jpeg_quality', advanced.jpegQuality);
+  data.append('background_color', advanced.backgroundColor);
 
   hideDownloadBar();
   processButton.disabled = true;
@@ -553,4 +678,5 @@ processButton.addEventListener('click', async () => {
   }
 });
 
+window.addEventListener('beforeunload', clearThumbUrls);
 renderAll();

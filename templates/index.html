@@ -35,9 +35,10 @@
 
       <div class="side-config">
         <h3>Configuración oficial</h3>
-        <p><strong>Salida resize:</strong> {{ output_width }}x{{ output_height }} JPG</p>
+        <p><strong>Salida oficial:</strong> {{ output_width }}x{{ output_height }} JPG</p>
         <p><strong>Fondo:</strong> blanco · centrado</p>
-        <p><strong>Revisión:</strong> lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</p>
+        <p><strong>Revisión oficial:</strong> lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</p>
+        <p><strong>Opciones:</strong> ajustables por tanda en modo avanzado</p>
         <p><strong>Límite:</strong> {{ max_files }} imágenes / {{ max_mb }} MB</p>
         <p><strong>Reportes:</strong> ZIP + TXT + Excel</p>
       </div>
@@ -129,6 +130,38 @@
 
           <div class="mode-help" id="modeHelp">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</div>
 
+          <details class="advanced-details" id="advancedDetails">
+            <summary>Opciones avanzadas <span id="advancedSummary">Oficial: {{ output_width }}x{{ output_height }} · calidad {{ jpeg_quality }}</span></summary>
+            <div class="advanced-grid">
+              <label>
+                Ancho
+                <input id="outputWidthInput" type="number" min="100" max="5000" value="{{ output_width }}">
+              </label>
+              <label>
+                Alto
+                <input id="outputHeightInput" type="number" min="100" max="5000" value="{{ output_height }}">
+              </label>
+              <label>
+                Calidad JPG
+                <input id="jpegQualityInput" type="number" min="1" max="100" value="{{ jpeg_quality }}">
+              </label>
+              <label>
+                Fondo
+                <input id="backgroundColorInput" type="color" value="{{ background_color }}">
+              </label>
+              <label>
+                Revisar lado largo menor a
+                <input id="minLongInput" type="number" min="1" max="5000" value="{{ min_long }}">
+              </label>
+              <label>
+                Revisar lado corto menor a
+                <input id="minShortInput" type="number" min="1" max="5000" value="{{ min_short }}">
+              </label>
+            </div>
+            <button id="resetAdvancedButton" class="mini-button" type="button">Restaurar configuración oficial</button>
+            <p class="advanced-note">Estas opciones solo afectan la tanda actual. Para uso normal, dejalas en la configuración oficial.</p>
+          </details>
+
           <div class="preflight-box" id="preflightBox">
             <strong>Validación previa</strong>
             <span>Elegí archivos para ver avisos antes de procesar.</span>
@@ -148,6 +181,7 @@
             </div>
             <span id="previewSummary">0 resultados</span>
           </div>
+          <div id="thumbPreview" class="thumb-grid empty">Todavía no hay miniaturas.</div>
           <div id="previewList" class="preview-list empty">Todavía no hay preview.</div>
         </section>
 
@@ -194,6 +228,10 @@
           <strong>Revisión</strong>
           <p>Una imagen se marca para revisar si el lado largo es menor a {{ min_long }} o el lado corto menor a {{ min_short }}.</p>
         </div>
+        <div class="help-item">
+          <strong>Opciones avanzadas</strong>
+          <p>Permiten cambiar tamaño, calidad, fondo y criterio de revisión solo para una tanda puntual. La configuración oficial queda como base.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -202,7 +240,13 @@
     window.LEA_CONFIG = {
       maxFiles: {{ max_files }},
       maxBytes: {{ max_mb }} * 1024 * 1024,
-      maxMb: {{ max_mb }}
+      maxMb: {{ max_mb }},
+      outputWidth: {{ output_width }},
+      outputHeight: {{ output_height }},
+      minLongSide: {{ min_long }},
+      minShortSide: {{ min_short }},
+      jpegQuality: {{ jpeg_quality }},
+      backgroundColor: "{{ background_color }}"
     };
   </script>
   <script src="/static/app.js"></script>

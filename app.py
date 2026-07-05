@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import uuid
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Iterable, List, Optional
@@ -24,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -50,6 +51,62 @@ TMP_ROOT.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title=APP_NAME, version=VERSION)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+@dataclass(frozen=True)
+class ResizeConfig:
+    output_width: int = OUTPUT_WIDTH
+    output_height: int = OUTPUT_HEIGHT
+    min_long_side: int = MIN_LONG_SIDE
+    min_short_side: int = MIN_SHORT_SIDE
+    jpeg_quality: str = JPEG_QUALITY
+    background_color: str = "white"
+
+
+def clamp_int(value: int, minimum: int, maximum: int, fallback: int) -> int:
+    try:
+        parsed = int(value)
+    except Exception:
+        return fallback
+    return max(minimum, min(maximum, parsed))
+
+
+def normalize_background_color(value: str) -> str:
+    clean = (value or "white").strip()
+    if not clean:
+        return "white"
+    # ImageMagick accepts #RRGGBB; for safety keep only hex color or known words.
+    if re.fullmatch(r"#[0-9A-Fa-f]{6}", clean):
+        return clean
+    if clean.lower() in {"white", "black", "gray", "grey"}:
+        return clean.lower()
+    return "white"
+
+
+def build_resize_config(
+    output_width: int = OUTPUT_WIDTH,
+    output_height: int = OUTPUT_HEIGHT,
+    min_long_side: int = MIN_LONG_SIDE,
+    min_short_side: int = MIN_SHORT_SIDE,
+    jpeg_quality: int = int(JPEG_QUALITY),
+    background_color: str = "white",
+) -> ResizeConfig:
+    return ResizeConfig(
+        output_width=clamp_int(output_width, 100, 5000, OUTPUT_WIDTH),
+        output_height=clamp_int(output_height, 100, 5000, OUTPUT_HEIGHT),
+        min_long_side=clamp_int(min_long_side, 1, 5000, MIN_LONG_SIDE),
+        min_short_side=clamp_int(min_short_side, 1, 5000, MIN_SHORT_SIDE),
+        jpeg_quality=str(clamp_int(jpeg_quality, 1, 100, int(JPEG_QUALITY))),
+        background_color=normalize_background_color(background_color),
+    )
+
+
+def config_output_label(config: ResizeConfig) -> str:
+    return f"{config.output_width}x{config.output_height} JPG fondo {config.background_color}"
+
+
+def config_review_label(config: ResizeConfig) -> str:
+    return f"lado largo < {config.min_long_side} o lado corto < {config.min_short_side}"
 
 
 class ProcessingError(Exception):
@@ -276,15 +333,15 @@ def get_dimensions(path: Path) -> tuple[int, int, str]:
     raise ProcessingError(f"No se pudieron leer dimensiones de {path.name}. {stderr[:200]}")
 
 
-def should_review(width: int, height: int) -> bool:
+def should_review(width: int, height: int, config: ResizeConfig) -> bool:
     if width <= 0 or height <= 0:
         return False
     long_side = max(width, height)
     short_side = min(width, height)
-    return long_side < MIN_LONG_SIDE or short_side < MIN_SHORT_SIDE
+    return long_side < config.min_long_side or short_side < config.min_short_side
 
 
-def resize_with_imagemagick(input_path: Path, output_path: Path) -> None:
+def resize_with_imagemagick(input_path: Path, output_path: Path, config: ResizeConfig) -> None:
     mode, command, im_env = get_imagemagick_command()
     args = [
         command,
@@ -292,17 +349,17 @@ def resize_with_imagemagick(input_path: Path, output_path: Path) -> None:
         "-auto-orient",
         "-strip",
         "-resize",
-        f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
+        f"{config.output_width}x{config.output_height}",
         "-background",
-        "white",
+        config.background_color,
         "-gravity",
         "center",
         "-extent",
-        f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
+        f"{config.output_width}x{config.output_height}",
         "-colorspace",
         "sRGB",
         "-quality",
-        JPEG_QUALITY,
+        config.jpeg_quality,
         str(output_path),
     ]
     if mode == "magick":
@@ -471,7 +528,7 @@ def copy_renamed_only(input_path: Path, output_path: Path) -> None:
         raise ProcessingError("No se pudo copiar el archivo renombrado.")
 
 
-def process_items(items: list[ImageItem], output_dir: Path, mode: str) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
+def process_items(items: list[ImageItem], output_dir: Path, mode: str, config: ResizeConfig) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
     processed: list[ImageItem] = []
     review: list[ImageItem] = []
     errors: list[str] = []
@@ -502,10 +559,10 @@ def process_items(items: list[ImageItem], output_dir: Path, mode: str) -> tuple[
                 item.width = width
                 item.height = height
                 item.dimension_source = source
-                item.needs_review = should_review(width, height)
+                item.needs_review = should_review(width, height, config)
                 if item.needs_review:
                     review.append(item)
-                resize_with_imagemagick(item.path, out_path)
+                resize_with_imagemagick(item.path, out_path, config)
 
             processed.append(item)
         except Exception as exc:  # noqa: BLE001 - logged in user-facing report.
@@ -555,6 +612,7 @@ def create_excel_report(
     errors: list[str],
     mode: str,
     timestamp: str,
+    config: ResizeConfig,
 ) -> None:
     """Create Reporte.xlsx for filtering processed/review/ignored/error rows."""
     review_names = {item.original_name for item in review}
@@ -581,9 +639,9 @@ def create_excel_report(
     ws["D2"] = "Modo"
     ws["E2"] = mode_label(mode)
     ws["A3"] = "Salida"
-    ws["B3"] = "Renombrado sin resize" if mode == "rename" else f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT} JPG fondo blanco"
+    ws["B3"] = "Renombrado sin resize" if mode == "rename" else config_output_label(config)
     ws["D3"] = "Criterio revisión"
-    ws["E3"] = "No aplica" if mode == "rename" else f"lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE}"
+    ws["E3"] = "No aplica" if mode == "rename" else config_review_label(config)
     for cell in ("A2", "D2", "A3", "D3"):
         ws[cell].font = Font(bold=True, color="2F3542")
     for row in ws.iter_rows(min_row=2, max_row=3, min_col=1, max_col=8):
@@ -712,6 +770,7 @@ def create_result_zip(
     ignored: list[str],
     errors: list[str],
     mode: str,
+    config: ResizeConfig,
 ) -> Path:
     report_dir = job_dir / "reportes"
     report_dir.mkdir(exist_ok=True)
@@ -721,8 +780,8 @@ def create_result_zip(
     for item in review:
         baja_lines.append(
             f"[{timestamp}] {item.original_name} | {item.width}x{item.height} | "
-            f"salida esperada {OUTPUT_WIDTH}x{OUTPUT_HEIGHT} | "
-            f"criterio aviso: lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE} | "
+            f"salida esperada {config.output_width}x{config.output_height} | "
+            f"criterio aviso: {config_review_label(config)} | "
             f"lectura: {item.dimension_source}"
         )
 
@@ -730,8 +789,8 @@ def create_result_zip(
         output_line = "Renombrado sin resize. Se conserva formato y tamaño original."
         review_line = "No aplica en modo solo renombrar."
     else:
-        output_line = f"Salida: {OUTPUT_WIDTH}x{OUTPUT_HEIGHT} JPG fondo blanco"
-        review_line = f"Criterio revisión: lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE}"
+        output_line = f"Salida: {config_output_label(config)} · calidad {config.jpeg_quality}"
+        review_line = f"Criterio revisión: {config_review_label(config)}"
 
     resumen_lines = [
         f"{APP_NAME} v{VERSION}",
@@ -771,7 +830,7 @@ def create_result_zip(
         write_text(report_dir / "BajaResolucion.txt", baja_lines)
     else:
         write_text(report_dir / "BajaResolucion.txt", ["Sin imágenes para revisar."])
-    create_excel_report(report_dir / "Reporte.xlsx", processed, review, ignored, errors, mode, timestamp)
+    create_excel_report(report_dir / "Reporte.xlsx", processed, review, ignored, errors, mode, timestamp, config)
 
     zip_path = job_dir / "Lea Tools Resultado.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -841,6 +900,8 @@ async def index(request: Request):
             "min_short": MIN_SHORT_SIDE,
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
+            "jpeg_quality": JPEG_QUALITY,
+            "background_color": "#ffffff",
         },
     )
 
@@ -896,12 +957,20 @@ async def process(
     request: Request,
     files: List[UploadFile] = File(...),
     mode: str = Form("resize"),
+    output_width: int = Form(OUTPUT_WIDTH),
+    output_height: int = Form(OUTPUT_HEIGHT),
+    min_long_side: int = Form(MIN_LONG_SIDE),
+    min_short_side: int = Form(MIN_SHORT_SIDE),
+    jpeg_quality: int = Form(int(JPEG_QUALITY)),
+    background_color: str = Form("white"),
 ):
     if not is_authorized(request):
         return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado. Volvé a ingresar la clave."})
 
     if mode not in {"resize", "rename", "rename_resize"}:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Modo inválido."})
+
+    config = build_resize_config(output_width, output_height, min_long_side, min_short_side, jpeg_quality, background_color)
 
     cleanup_stale_jobs()
 
@@ -927,8 +996,8 @@ async def process(
         if not items:
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
 
-        processed, review, errors = process_items(items, output_dir, mode)
-        create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode)
+        processed, review, errors = process_items(items, output_dir, mode, config)
+        create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode, config)
 
         review_preview = [
             f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
@@ -941,6 +1010,8 @@ async def process(
             "version": VERSION,
             "mode": mode,
             "mode_label": mode_label(mode),
+            "config_label": "Renombrado sin resize" if mode == "rename" else config_output_label(config),
+            "review_label": "No aplica" if mode == "rename" else config_review_label(config),
             "processed": len(processed),
             "review": len(review),
             "ignored": len(ignored),
