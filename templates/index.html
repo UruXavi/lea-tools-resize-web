@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <main class="app-shell compact-shell">
-    <header class="topbar card">
-      <div class="brand-block compact-brand">
+  <main class="app-shell clean-shell">
+    <header class="app-header card">
+      <div class="brand-block">
         <div class="logo">LT</div>
         <div>
           <p class="eyebrow">Lea Tools</p>
@@ -17,32 +17,25 @@
         </div>
       </div>
 
-      <div class="state-card compact-state" id="stateCard">
+      <div class="state-card" id="stateCard">
         <span class="state-dot"></span>
         <div>
           <strong id="stateTitle">Esperando</strong>
-          <p id="stateText">Cargá imágenes.</p>
+          <p id="stateText">Cargá imágenes para comenzar.</p>
         </div>
       </div>
 
-      <div class="top-kpis">
-        <div><span>Seleccionadas</span><strong id="kpiSelected">0</strong></div>
-        <div><span>Esperadas</span><strong id="kpiExpected">0</strong></div>
-        <div><span>Avisos</span><strong id="kpiWarnings">0</strong></div>
-        <div><span>Peso</span><strong id="kpiSize">0 MB</strong></div>
-      </div>
-
-      <div class="top-actions">
-        <button id="helpButton" class="ghost subtle" type="button">Ayuda</button>
-        <button id="clearButton" class="ghost" disabled>Nueva tanda</button>
-        <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
-      </div>
-
-      <nav class="steps visually-compact">
+      <nav class="steps mini-steps">
         <div class="step active" id="stepUpload"><span>1</span>Cargar</div>
         <div class="step" id="stepProcess"><span>2</span>Procesar</div>
         <div class="step" id="stepDownload"><span>3</span>Descargar</div>
       </nav>
+
+      <div class="header-actions">
+        <button id="helpButton" class="ghost subtle" type="button">Cómo usar</button>
+        <button id="clearButton" class="ghost" disabled>Nueva tanda</button>
+        <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
+      </div>
     </header>
 
     <section id="downloadBar" class="download-bar card hidden">
@@ -54,17 +47,55 @@
       <div id="downloadBarActions" class="download-actions compact"></div>
     </section>
 
-    <section class="main-grid">
-      <section class="card upload-panel">
-        <div class="panel-head">
+    <section class="command-center card">
+      <div class="kpi-grid compact-kpis">
+        <div class="kpi"><span>Seleccionadas</span><strong id="kpiSelected">0</strong></div>
+        <div class="kpi"><span>Esperadas</span><strong id="kpiExpected">0</strong></div>
+        <div class="kpi"><span>Avisos</span><strong id="kpiWarnings">0</strong></div>
+        <div class="kpi"><span>Peso</span><strong id="kpiSize">0 MB</strong></div>
+      </div>
+
+      <div class="process-strip">
+        <div class="mode-area">
+          <label class="field-label" for="modeSelect">Proceso</label>
+          <select class="mode-select" id="modeSelect">
+            <option value="resize">Resize 1200×900 JPG</option>
+            <option value="rename">Solo renombrar P######-n</option>
+            <option value="rename_resize">Renombrar P######-n + Resize</option>
+          </select>
+          <div class="mode-help" id="modeHelp">Convierte a JPG 1200×900 con fondo blanco.</div>
+        </div>
+
+        <div class="preflight-box" id="preflightBox"><strong>Validación</strong><span>Sin archivos todavía.</span></div>
+
+        <button id="processButton" class="primary" disabled>Procesar</button>
+      </div>
+
+      <details class="advanced-details" id="advancedDetails">
+        <summary>Opciones avanzadas <span id="advancedSummary">Oficial: {{ output_width }}×{{ output_height }} · calidad {{ jpeg_quality }}</span></summary>
+        <div class="advanced-grid">
+          <label>Ancho <input id="outputWidthInput" type="number" min="100" max="5000" value="{{ output_width }}"></label>
+          <label>Alto <input id="outputHeightInput" type="number" min="100" max="5000" value="{{ output_height }}"></label>
+          <label>Calidad JPG <input id="jpegQualityInput" type="number" min="1" max="100" value="{{ jpeg_quality }}"></label>
+          <label>Fondo <input id="backgroundColorInput" type="color" value="{{ background_color }}"></label>
+          <label>Revisar lado largo &lt; <input id="minLongInput" type="number" min="1" max="5000" value="{{ min_long }}"></label>
+          <label>Revisar lado corto &lt; <input id="minShortInput" type="number" min="1" max="5000" value="{{ min_short }}"></label>
+        </div>
+        <button id="resetAdvancedButton" class="mini-button" type="button">Restaurar oficial</button>
+      </details>
+    </section>
+
+    <section class="work-grid">
+      <section class="card upload-card">
+        <div class="card-title-row">
           <div>
-            <h2>1. Cargar</h2>
-            <p>Imágenes, carpeta o ZIP.</p>
+            <p class="eyebrow">Carga</p>
+            <h2>Imágenes, carpeta o ZIP</h2>
           </div>
           <span class="config-pill">{{ output_width }}×{{ output_height }} JPG</span>
         </div>
 
-        <div id="dropzone" class="dropzone compact-dropzone">
+        <div id="dropzone" class="dropzone">
           <input id="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.zip">
           <div class="drop-content">
             <div class="upload-icon">↑</div>
@@ -73,12 +104,12 @@
           </div>
         </div>
 
-        <div class="action-row compact-row">
+        <div class="action-row">
           <label class="folder-button">
             Elegir carpeta
             <input id="folderInput" type="file" multiple webkitdirectory directory>
           </label>
-          <span>Tip: para renombrar por carpeta, ZIP es lo más estable.</span>
+          <span>Para renombrar por carpeta, ZIP suele ser lo más estable.</span>
         </div>
 
         <details class="compact-details" id="filesDetails">
@@ -87,63 +118,31 @@
         </details>
       </section>
 
-      <aside class="card control-panel">
-        <div class="panel-head">
-          <div>
-            <h2>2. Procesar</h2>
-            <p>Elegí el modo y generá el resultado.</p>
+      <aside class="side-stack">
+        <section class="card result-card">
+          <div class="card-title-row slim">
+            <div>
+              <p class="eyebrow">Salida</p>
+              <h2>Resultado</h2>
+            </div>
+            <span id="status" class="status">Esperando archivos.</span>
           </div>
-        </div>
+          <div id="resultBox" class="result-box muted">Sin procesamiento todavía.</div>
+        </section>
 
-        <label class="field-label" for="modeSelect">Proceso</label>
-        <select class="mode-select" id="modeSelect">
-          <option value="resize">Resize 1200×900 JPG</option>
-          <option value="rename">Solo renombrar P######-n</option>
-          <option value="rename_resize">Renombrar P######-n + Resize</option>
-        </select>
-
-        <div class="mode-help" id="modeHelp">Convierte a JPG 1200×900 con fondo blanco.</div>
-
-        <details class="advanced-details" id="advancedDetails">
-          <summary>Opciones avanzadas <span id="advancedSummary">Oficial: {{ output_width }}×{{ output_height }} · calidad {{ jpeg_quality }}</span></summary>
-          <div class="advanced-grid">
-            <label>Ancho <input id="outputWidthInput" type="number" min="100" max="5000" value="{{ output_width }}"></label>
-            <label>Alto <input id="outputHeightInput" type="number" min="100" max="5000" value="{{ output_height }}"></label>
-            <label>Calidad <input id="jpegQualityInput" type="number" min="1" max="100" value="{{ jpeg_quality }}"></label>
-            <label>Fondo <input id="backgroundColorInput" type="color" value="{{ background_color }}"></label>
-            <label>Revisar lado largo &lt; <input id="minLongInput" type="number" min="1" max="5000" value="{{ min_long }}"></label>
-            <label>Revisar lado corto &lt; <input id="minShortInput" type="number" min="1" max="5000" value="{{ min_short }}"></label>
-          </div>
-          <button id="resetAdvancedButton" class="mini-button" type="button">Restaurar oficial</button>
-        </details>
-
-        <div class="preflight-box" id="preflightBox"><strong>Validación</strong><span>Sin archivos todavía.</span></div>
-        <button id="processButton" class="primary" disabled>Procesar tanda</button>
-        <div id="status" class="status">Esperando archivos.</div>
+        <section class="card preview-card">
+          <details class="compact-details preview-details">
+            <summary><strong>Preview</strong><span id="previewSummary">0 resultados</span></summary>
+            <div id="thumbPreview" class="thumb-grid empty">Todavía no hay miniaturas.</div>
+            <div id="previewList" class="preview-list empty">Todavía no hay preview.</div>
+          </details>
+        </section>
       </aside>
-    </section>
-
-    <section class="result-strip card">
-      <div class="result-main">
-        <div class="mini-header tight">
-          <div>
-            <h4>Resultado</h4>
-            <p>La descarga aparece arriba cuando termina.</p>
-          </div>
-        </div>
-        <div id="resultBox" class="result-box muted">Sin procesamiento todavía.</div>
-      </div>
-
-      <details class="compact-details preview-details">
-        <summary><strong>Preview</strong><span id="previewSummary">0 resultados</span></summary>
-        <div id="thumbPreview" class="thumb-grid empty">Todavía no hay miniaturas.</div>
-        <div id="previewList" class="preview-list empty">Todavía no hay preview.</div>
-      </details>
     </section>
   </main>
 
   <div id="helpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <div class="modal-card card compact-help">
+    <div class="modal-card card">
       <button id="closeHelpButton" class="modal-close" type="button" aria-label="Cerrar ayuda">×</button>
       <p class="eyebrow">Guía rápida</p>
       <h3 id="helpTitle">Cómo usar</h3>

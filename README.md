@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.0
+# Lea Tools - Resize & Rename Web v1.1
 
 Versión estable con interfaz compacta y enfocada en uso diario.
 
@@ -12,7 +12,7 @@ Versión estable con interfaz compacta y enfocada en uso diario.
 - Genera ZIP final con imágenes procesadas.
 - Genera reportes: `Resumen.txt`, `BajaResolucion.txt` y `Reporte.xlsx`.
 
-## Cambios v1.0
+## Cambios v1.1
 
 - Interfaz simplificada para evitar scroll innecesario.
 - Header compacto con estado, KPIs y acciones principales.
@@ -59,3 +59,12 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
 Para ImageMagick portable local, usar `magick_path.txt` basado en `magick_path.example.txt`.
+
+
+## Cambios v1.1
+
+- Ajuste visual premium compacto: mantiene estética champagne/neon, pero reduce espacios vacíos.
+- Reorganiza la pantalla para uso diario: header limpio, KPIs y proceso en una sola franja, carga y resultado en dos columnas.
+- Descarga sigue arriba y protagonista.
+- Preview, archivos cargados y opciones avanzadas quedan en desplegables.
+- Mantiene toda la lógica funcional validada de v0.9/v1.0.
