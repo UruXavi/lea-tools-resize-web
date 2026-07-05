@@ -3,6 +3,9 @@ const folderInput = document.getElementById('folderInput');
 const fileList = document.getElementById('fileList');
 const processButton = document.getElementById('processButton');
 const clearButton = document.getElementById('clearButton');
+const helpButton = document.getElementById('helpButton');
+const helpModal = document.getElementById('helpModal');
+const closeHelpButton = document.getElementById('closeHelpButton');
 const statusBox = document.getElementById('status');
 const dropzone = document.getElementById('dropzone');
 const modeSelect = document.getElementById('modeSelect');
@@ -63,7 +66,7 @@ function addFiles(files) {
 function hideDownloadBar() {
   downloadBar.classList.add('hidden');
   downloadBarTitle.textContent = 'ZIP listo';
-  downloadBarText.textContent = 'Descargá el ZIP o los reportes separados.';
+  downloadBarText.textContent = 'Descargá el ZIP, el Excel o los reportes TXT.';
   downloadBarActions.innerHTML = '';
 }
 
@@ -374,6 +377,7 @@ function renderResult(result) {
   const hasIssues = review > 0 || ignored > 0 || errors > 0;
   const downloadHtml = `
     <a class="download-link primary-link" href="${downloads.zip || '#'}" download>Descargar ZIP</a>
+    <a class="download-link" href="${downloads.reporte || '#'}" download>Reporte.xlsx</a>
     <a class="download-link" href="${downloads.resumen || '#'}" download>Resumen.txt</a>
     <a class="download-link" href="${downloads.baja || '#'}" download>BajaResolucion.txt</a>
   `;
@@ -419,6 +423,14 @@ function decodeHeaderPreview(value) {
   }
 }
 
+function openHelp() {
+  helpModal.classList.remove('hidden');
+}
+
+function closeHelp() {
+  helpModal.classList.add('hidden');
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -431,6 +443,14 @@ function escapeHtml(value) {
 fileInput.addEventListener('change', event => addFiles(event.target.files));
 folderInput.addEventListener('change', event => addFiles(event.target.files));
 clearButton.addEventListener('click', clearSelection);
+helpButton.addEventListener('click', openHelp);
+closeHelpButton.addEventListener('click', closeHelp);
+helpModal.addEventListener('click', event => {
+  if (event.target === helpModal) closeHelp();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !helpModal.classList.contains('hidden')) closeHelp();
+});
 
 modeSelect.addEventListener('change', event => {
   currentMode = event.target.value;
@@ -516,7 +536,7 @@ processButton.addEventListener('click', async () => {
     } else {
       statusBox.className = 'status ok';
       statusBox.textContent = `Resultados listos correctamente: ${result.processed} procesada(s), sin ignoradas ni errores.`;
-      setState('ok', 'ZIP listo', 'Descargá el ZIP o los reportes separados.');
+      setState('ok', 'ZIP listo', 'Descargá el ZIP, el Excel o los reportes TXT.');
     }
     setStep('download');
   } catch (error) {

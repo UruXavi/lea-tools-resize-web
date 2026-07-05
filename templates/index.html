@@ -39,7 +39,7 @@
         <p><strong>Fondo:</strong> blanco · centrado</p>
         <p><strong>Revisión:</strong> lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</p>
         <p><strong>Límite:</strong> {{ max_files }} imágenes / {{ max_mb }} MB</p>
-        <p><strong>Reportes:</strong> ZIP + Resumen + BajaResolucion</p>
+        <p><strong>Reportes:</strong> ZIP + TXT + Excel</p>
       </div>
     </aside>
 
@@ -51,6 +51,7 @@
           <p>Subí imágenes, carpeta o ZIP. Elegí el proceso, revisá el preview y descargá el resultado final.</p>
         </div>
         <div class="hero-actions">
+          <button id="helpButton" class="ghost subtle" type="button">Cómo usar</button>
           <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
           <form method="post" action="/logout">
             <button class="ghost subtle" type="submit">Salir</button>
@@ -162,6 +163,40 @@
       </section>
     </section>
   </main>
+
+  <div id="helpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card card">
+      <button id="closeHelpButton" class="modal-close" type="button" aria-label="Cerrar ayuda">×</button>
+      <p class="eyebrow">Guía rápida</p>
+      <h3 id="helpTitle">Cómo usar Lea Tools Web</h3>
+      <div class="help-grid">
+        <div class="help-item">
+          <strong>Resize 1200x900 JPG</strong>
+          <p>Convierte las imágenes a JPG 1200x900, centradas sobre fondo blanco. Mantiene el nombre base del archivo.</p>
+        </div>
+        <div class="help-item">
+          <strong>Solo renombrar P######-n</strong>
+          <p>No cambia tamaño ni calidad. Usa el SKU del nombre o de la carpeta y conserva el formato original.</p>
+        </div>
+        <div class="help-item">
+          <strong>Renombrar + Resize</strong>
+          <p>Usa SKU de carpeta/archivo, genera P######-n y además aplica resize 1200x900 JPG.</p>
+        </div>
+        <div class="help-item">
+          <strong>Renombrar por carpeta</strong>
+          <p>Subí un ZIP o carpeta con subcarpetas llamadas con el SKU. Ejemplo: carpeta 123456 → P123456-1.jpg.</p>
+        </div>
+        <div class="help-item">
+          <strong>Reportes</strong>
+          <p>El ZIP incluye Resumen.txt, BajaResolucion.txt y Reporte.xlsx para filtrar procesadas, ignoradas, errores y revisión.</p>
+        </div>
+        <div class="help-item">
+          <strong>Revisión</strong>
+          <p>Una imagen se marca para revisar si el lado largo es menor a {{ min_long }} o el lado corto menor a {{ min_short }}.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     window.LEA_CONFIG = {

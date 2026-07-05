@@ -14,13 +14,17 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 from urllib.parse import quote
 
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
 from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -534,6 +538,172 @@ def header_preview(lines: list[str], max_items: int = 8) -> str:
     return quote("\n".join(selected), safe="")
 
 
+
+def split_report_line(line: str) -> tuple[str, str]:
+    """Split a user-facing report line into file and reason without being too strict."""
+    if " | " in line:
+        left, right = line.split(" | ", 1)
+        return left.strip(), right.strip()
+    return line.strip(), ""
+
+
+def create_excel_report(
+    path: Path,
+    processed: list[ImageItem],
+    review: list[ImageItem],
+    ignored: list[str],
+    errors: list[str],
+    mode: str,
+    timestamp: str,
+) -> None:
+    """Create Reporte.xlsx for filtering processed/review/ignored/error rows."""
+    review_names = {item.original_name for item in review}
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Reporte"
+
+    title_fill = PatternFill("solid", fgColor="070B14")
+    header_fill = PatternFill("solid", fgColor="D7B87B")
+    soft_fill = PatternFill("solid", fgColor="F7F3EE")
+    border_color = "D9DDE8"
+    thin = Side(style="thin", color=border_color)
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    ws.merge_cells("A1:H1")
+    ws["A1"] = f"{APP_NAME} v{VERSION}"
+    ws["A1"].font = Font(bold=True, size=14, color="FFFFFF")
+    ws["A1"].fill = title_fill
+    ws["A1"].alignment = Alignment(horizontal="center")
+
+    ws["A2"] = "Fecha"
+    ws["B2"] = timestamp
+    ws["D2"] = "Modo"
+    ws["E2"] = mode_label(mode)
+    ws["A3"] = "Salida"
+    ws["B3"] = "Renombrado sin resize" if mode == "rename" else f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT} JPG fondo blanco"
+    ws["D3"] = "Criterio revisión"
+    ws["E3"] = "No aplica" if mode == "rename" else f"lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE}"
+    for cell in ("A2", "D2", "A3", "D3"):
+        ws[cell].font = Font(bold=True, color="2F3542")
+    for row in ws.iter_rows(min_row=2, max_row=3, min_col=1, max_col=8):
+        for cell in row:
+            cell.fill = soft_fill
+            cell.border = border
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+    headers = [
+        "Estado",
+        "Archivo original",
+        "Archivo final",
+        "Modo",
+        "Dimensiones originales",
+        "Revisar",
+        "Motivo",
+        "Lectura dimensiones",
+    ]
+    header_row = 5
+    for col, header in enumerate(headers, start=1):
+        cell = ws.cell(row=header_row, column=col, value=header)
+        cell.font = Font(bold=True, color="141414")
+        cell.fill = header_fill
+        cell.border = border
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    rows: list[list[str]] = []
+    for item in processed:
+        is_review = item.original_name in review_names or item.needs_review
+        estado = "A revisar" if is_review else "Procesada"
+        dims = f"{item.width}x{item.height}" if item.width and item.height else ""
+        rows.append([
+            estado,
+            item.original_name,
+            item.output_name,
+            mode_label(mode),
+            dims,
+            "SI" if is_review else "NO",
+            "Baja resolución" if is_review else "",
+            item.dimension_source,
+        ])
+
+    for line in ignored:
+        archivo, motivo = split_report_line(line)
+        rows.append(["Ignorada", archivo, "", mode_label(mode), "", "NO", motivo or "Ignorada", ""])
+
+    for line in errors:
+        archivo, motivo = split_report_line(line)
+        rows.append(["Error", archivo, "", mode_label(mode), "", "NO", motivo or "Error", ""])
+
+    if not rows:
+        rows.append(["Sin datos", "No hubo registros para reportar", "", mode_label(mode), "", "NO", "", ""])
+
+    start_row = header_row + 1
+    for r_index, row_values in enumerate(rows, start=start_row):
+        for c_index, value in enumerate(row_values, start=1):
+            cell = ws.cell(row=r_index, column=c_index, value=value)
+            cell.border = border
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if c_index == 1:
+                cell.font = Font(bold=True)
+                if value == "Procesada":
+                    cell.fill = PatternFill("solid", fgColor="E7F6ED")
+                elif value == "A revisar":
+                    cell.fill = PatternFill("solid", fgColor="FFF0CE")
+                elif value == "Ignorada":
+                    cell.fill = PatternFill("solid", fgColor="EEF1F6")
+                elif value == "Error":
+                    cell.fill = PatternFill("solid", fgColor="FFE0E0")
+
+    ws.freeze_panes = "A6"
+    ws.auto_filter.ref = f"A5:H{start_row + len(rows) - 1}"
+
+    widths = {
+        "A": 15,
+        "B": 42,
+        "C": 28,
+        "D": 28,
+        "E": 20,
+        "F": 12,
+        "G": 44,
+        "H": 24,
+    }
+    for col, width in widths.items():
+        ws.column_dimensions[col].width = width
+
+    for row_idx in range(1, start_row + len(rows)):
+        ws.row_dimensions[row_idx].height = 22
+    ws.row_dimensions[1].height = 28
+    ws.row_dimensions[5].height = 30
+
+    # Simple summary sheet for quick totals.
+    summary = wb.create_sheet("Resumen")
+    summary["A1"] = "Resumen de procesamiento"
+    summary["A1"].font = Font(bold=True, size=14, color="FFFFFF")
+    summary["A1"].fill = title_fill
+    summary.merge_cells("A1:B1")
+    summary_rows = [
+        ("Procesadas", len(processed)),
+        ("A revisar", len(review)),
+        ("Ignoradas", len(ignored)),
+        ("Errores", len(errors)),
+        ("Modo", mode_label(mode)),
+        ("Fecha", timestamp),
+    ]
+    for idx, (label, value) in enumerate(summary_rows, start=3):
+        summary.cell(row=idx, column=1, value=label).font = Font(bold=True)
+        summary.cell(row=idx, column=2, value=value)
+        for col in range(1, 3):
+            cell = summary.cell(row=idx, column=col)
+            cell.border = border
+            cell.fill = soft_fill
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+    summary.column_dimensions["A"].width = 24
+    summary.column_dimensions["B"].width = 34
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(path)
+
+
 def create_result_zip(
     job_dir: Path,
     output_dir: Path,
@@ -601,6 +771,7 @@ def create_result_zip(
         write_text(report_dir / "BajaResolucion.txt", baja_lines)
     else:
         write_text(report_dir / "BajaResolucion.txt", ["Sin imágenes para revisar."])
+    create_excel_report(report_dir / "Reporte.xlsx", processed, review, ignored, errors, mode, timestamp)
 
     zip_path = job_dir / "Lea Tools Resultado.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -610,6 +781,7 @@ def create_result_zip(
                 zf.write(file_path, arcname=f"{folder_name}/{file_path.name}")
         zf.write(report_dir / "Resumen.txt", arcname="Reportes/Resumen.txt")
         zf.write(report_dir / "BajaResolucion.txt", arcname="Reportes/BajaResolucion.txt")
+        zf.write(report_dir / "Reporte.xlsx", arcname="Reportes/Reporte.xlsx")
 
     return zip_path
 
@@ -781,6 +953,7 @@ async def process(
                 "zip": f"/download/{job_id}/zip",
                 "resumen": f"/download/{job_id}/resumen",
                 "baja": f"/download/{job_id}/baja",
+                "reporte": f"/download/{job_id}/reporte",
             },
             "expires_minutes": JOB_TTL_MINUTES,
         }
@@ -805,6 +978,7 @@ async def download_result(request: Request, job_id: str, kind: str):
         "zip": (job_dir / "Lea Tools Resultado.zip", "application/zip", "Lea Tools Resultado.zip"),
         "resumen": (job_dir / "reportes" / "Resumen.txt", "text/plain; charset=utf-8", "Resumen.txt"),
         "baja": (job_dir / "reportes" / "BajaResolucion.txt", "text/plain; charset=utf-8", "BajaResolucion.txt"),
+        "reporte": (job_dir / "reportes" / "Reporte.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Reporte.xlsx"),
     }
     if kind not in paths:
         return JSONResponse(status_code=404, content={"ok": False, "error": "Descarga inválida."})
