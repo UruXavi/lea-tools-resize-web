@@ -49,10 +49,13 @@ const presetSelect = document.getElementById('presetSelect');
 const sortOrderSelect = document.getElementById('sortOrderSelect');
 const validateButton = document.getElementById('validateButton');
 const readyCard = document.getElementById('readyCard');
+const advancedDetails = document.getElementById('advancedDetails');
+const openAdvancedButton = document.getElementById('openAdvancedButton');
 
 let selectedFiles = [];
 let currentMode = 'resize';
 let currentSortOrder = 'name';
+let customPresetForced = false;
 let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
@@ -164,6 +167,7 @@ function getAdvancedConfig() {
 }
 
 function resetAdvancedConfig() {
+  customPresetForced = false;
   outputWidthInput.value = LEA_CONFIG.outputWidth || 1200;
   outputHeightInput.value = LEA_CONFIG.outputHeight || 900;
   jpegQualityInput.value = LEA_CONFIG.jpegQuality || 90;
@@ -264,13 +268,41 @@ function updateAdvancedSummary() {
   }
 }
 
+function revealAdvancedOptions(message) {
+  if (!advancedDetails) return;
+  advancedDetails.open = true;
+  advancedDetails.classList.add('custom-active');
+  if (message && statusBox) {
+    statusBox.className = 'status ok';
+    statusBox.textContent = message;
+  }
+  window.setTimeout(() => {
+    advancedDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 80);
+  window.setTimeout(() => advancedDetails.classList.remove('custom-active'), 1600);
+}
+
+function updateCustomEditVisibility() {
+  if (!openAdvancedButton) return;
+  const show = presetSelect && presetSelect.value === 'custom';
+  openAdvancedButton.classList.toggle('hidden', !show);
+}
+
 function resizeLabel() {
   const config = getAdvancedConfig();
   return `${config.outputWidth}x${config.outputHeight}`;
 }
 
 function applyPreset(value) {
-  if (!value || value === 'custom') return;
+  if (!value) return;
+  if (value === 'custom') {
+    customPresetForced = true;
+    revealAdvancedOptions('Personalizado activo: editá ancho, alto, calidad y revisión en Opciones personalizadas.');
+    resetResultState();
+    renderAll();
+    return;
+  }
+  customPresetForced = false;
   if (value === 'official') {
     currentMode = 'resize';
     modeSelect.value = currentMode;
@@ -308,6 +340,11 @@ function applyPreset(value) {
 
 function syncPresetToConfig() {
   if (!presetSelect) return;
+  if (customPresetForced) {
+    presetSelect.value = 'custom';
+    updateCustomEditVisibility();
+    return;
+  }
   const config = getAdvancedConfig();
   const official = advancedIsOfficial(config);
   if (currentMode === 'rename') {
@@ -321,6 +358,7 @@ function syncPresetToConfig() {
   } else {
     presetSelect.value = 'custom';
   }
+  updateCustomEditVisibility();
 }
 
 function sortOrderLabel() {
@@ -928,6 +966,7 @@ document.addEventListener('keydown', event => {
 
 [outputWidthInput, outputHeightInput, jpegQualityInput, backgroundColorInput, minLongInput, minShortInput].forEach(input => {
   input.addEventListener('input', () => {
+    customPresetForced = !advancedIsOfficial(getAdvancedConfig());
     resetResultState();
     renderAll();
   });
@@ -936,6 +975,7 @@ resetAdvancedButton.addEventListener('click', resetAdvancedConfig);
 if (saveConfigButton) saveConfigButton.addEventListener('click', saveAdvancedConfig);
 if (forgetConfigButton) forgetConfigButton.addEventListener('click', forgetAdvancedConfig);
 if (presetSelect) presetSelect.addEventListener('change', event => applyPreset(event.target.value));
+if (openAdvancedButton) openAdvancedButton.addEventListener('click', () => revealAdvancedOptions('Editá los parámetros personalizados en esta sección.'));
 if (sortOrderSelect) sortOrderSelect.addEventListener('change', event => {
   currentSortOrder = event.target.value || 'name';
   resetResultState();

@@ -105,9 +105,10 @@
                 <option value="square1000">Cuadrada 1000×1000 JPG</option>
                 <option value="resize1600">Alta 1600×1200 JPG</option>
                 <option value="renameOnly">Solo rename original</option>
-                <option value="custom">Personalizado</option>
+                <option value="custom">Personalizado (editar parámetros)</option>
               </select>
               <div class="mode-help">El oficial queda como base segura para el equipo.</div>
+              <button id="openAdvancedButton" class="mini-button custom-edit-button hidden" type="button">Editar parámetros</button>
             </div>
 
             <div class="mode-area">
@@ -130,7 +131,7 @@
         </section>
 
         <details class="card advanced-details" id="advancedDetails">
-          <summary>Opciones personalizadas <span id="advancedSummary">Oficial: {{ output_width }}×{{ output_height }} · calidad {{ jpeg_quality }}</span></summary>
+          <summary><strong>3 · Tamaño y opciones personalizadas</strong><span id="advancedSummary">Oficial: {{ output_width }}×{{ output_height }} · calidad {{ jpeg_quality }}</span></summary>
           <div class="advanced-grid">
             <label>Ancho <input id="outputWidthInput" type="number" min="100" max="5000" value="{{ output_width }}"></label>
             <label>Alto <input id="outputHeightInput" type="number" min="100" max="5000" value="{{ output_height }}"></label>
@@ -158,7 +159,7 @@
 
         <section class="card result-card flow-card">
           <div class="flow-heading compact">
-            <div class="flow-number">3</div>
+            <div class="flow-number">4</div>
             <div>
               <p class="eyebrow">Salida</p>
               <h2>Descargar resultado</h2>

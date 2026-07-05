@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.5
+# Lea Tools - Resize & Rename Web v1.5.1
 
 Versión sobre la base visual aprobada v1.2/v1.3/v1.4, manteniendo el flujo simple y agregando mejoras para validar antes de procesar.
 
@@ -60,3 +60,10 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
 Para usar ImageMagick portable en local, crear `magick_path.txt` con la ruta de la carpeta donde está `magick.exe`.
+
+
+## v1.5.1
+
+- Corrige el preset Personalizado: ahora abre automáticamente Opciones personalizadas.
+- Agrega botón visible “Editar parámetros” al elegir Personalizado.
+- Mantiene la lógica de v1.5 y evita que el selector vuelva a Oficial antes de editar.

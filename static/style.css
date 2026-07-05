@@ -603,3 +603,21 @@ button.download-link { cursor: pointer; font-family: inherit; }
   .process-actions-v15 { grid-template-columns: 1fr; }
   .process-actions-v15 { grid-column: auto; }
 }
+
+
+/* v1.5.1 - custom preset visibility fix */
+.custom-edit-button {
+  margin-top: 8px;
+  width: max-content;
+}
+.hidden.custom-edit-button,
+.custom-edit-button.hidden {
+  display: none !important;
+}
+.advanced-details.custom-active {
+  border-color: rgba(215,184,123,.7);
+  box-shadow: 0 0 0 1px rgba(215,184,123,.25), 0 18px 45px rgba(215,184,123,.12);
+}
+.advanced-details[open] summary {
+  border-bottom: 1px solid var(--line-soft);
+}
