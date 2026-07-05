@@ -54,7 +54,7 @@
           <span>2</span>
           <div>
             <h2>Proceso</h2>
-            <p>Base oficial v2.9.5</p>
+            <p>Base oficial v2.9.5 · Web v0.3</p>
           </div>
         </div>
 
@@ -62,18 +62,21 @@
           <span>Modo</span>
           <select id="mode">
             <option value="resize">Resize 1200x900 JPG</option>
+            <option value="rename">Solo renombrar P######-n</option>
             <option value="rename_resize">Renombrar P######-n + Resize</option>
           </select>
+          <small id="modeHelp" class="mode-help">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</small>
         </label>
 
         <div class="rules">
-          <div><strong>Salida</strong><span>{{ output_width }}x{{ output_height }} JPG</span></div>
-          <div><strong>Fondo</strong><span>Blanco</span></div>
+          <div><strong>Resize</strong><span>{{ output_width }}x{{ output_height }} JPG</span></div>
+          <div><strong>Rename</strong><span>Archivo o carpeta → P######-n</span></div>
           <div><strong>Revisión</strong><span>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</span></div>
           <div><strong>Límite</strong><span>{{ max_files }} imágenes / {{ max_mb }} MB</span></div>
         </div>
 
         <button id="processButton" class="primary" disabled>Procesar y descargar ZIP</button>
+        <p class="report-note">Si algún archivo se ignora o da error, el aviso aparece acá y también en <strong>Reportes/Resumen.txt</strong>.</p>
         <div id="status" class="status">Esperando archivos.</div>
       </aside>
     </section>

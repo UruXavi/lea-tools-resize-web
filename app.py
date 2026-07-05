@@ -9,7 +9,7 @@ import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable, List, Optional, Tuple
+from typing import Iterable, List, Optional
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -47,7 +47,9 @@ class ProcessingError(Exception):
 class ImageItem:
     def __init__(self, path: Path, original_name: str):
         self.path = path
-        self.original_name = original_name
+        # original_name can be a browser relative path or a ZIP internal path.
+        # We keep it for reports and for the "rename by folder name" logic.
+        self.original_name = original_name.replace("\\", "/")
         self.width: int = 0
         self.height: int = 0
         self.dimension_source: str = ""
@@ -161,10 +163,6 @@ def get_identify_command() -> tuple[str, list[str], dict[str, str]]:
     raise ProcessingError("No se encontró identify/ImageMagick para leer dimensiones.")
 
 
-def run_command(args: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
-    _mode, _command, env = get_imagemagick_command()
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
-
 def is_allowed_upload(filename: str) -> bool:
     return Path(filename).suffix.lower() in ALLOWED_UPLOAD_EXTENSIONS
 
@@ -174,7 +172,7 @@ def is_image_file(path: Path) -> bool:
 
 
 def safe_filename(name: str, fallback: str = "archivo") -> str:
-    # Browser directory uploads and zips can include nested paths; for this v0.2 flatten to basename.
+    # Browser directory uploads and zips can include nested paths; for storage we flatten to basename.
     base = Path(name.replace("\\", "/")).name.strip()
     if not base:
         base = fallback
@@ -263,47 +261,31 @@ def should_review(width: int, height: int) -> bool:
 
 def resize_with_imagemagick(input_path: Path, output_path: Path) -> None:
     mode, command, im_env = get_imagemagick_command()
+    args = [
+        command,
+        str(input_path),
+        "-auto-orient",
+        "-strip",
+        "-resize",
+        f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
+        "-background",
+        "white",
+        "-gravity",
+        "center",
+        "-extent",
+        f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
+        "-colorspace",
+        "sRGB",
+        "-quality",
+        JPEG_QUALITY,
+        str(output_path),
+    ]
     if mode == "magick":
-        args = [
-            command,
-            str(input_path),
-            "-auto-orient",
-            "-strip",
-            "-resize",
-            f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
-            "-background",
-            "white",
-            "-gravity",
-            "center",
-            "-extent",
-            f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
-            "-colorspace",
-            "sRGB",
-            "-quality",
-            JPEG_QUALITY,
-            str(output_path),
-        ]
+        # IM7: magick input ... output. args are already correct.
+        pass
     else:
-        # IM6 style: convert input ... output
-        args = [
-            command,
-            str(input_path),
-            "-auto-orient",
-            "-strip",
-            "-resize",
-            f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
-            "-background",
-            "white",
-            "-gravity",
-            "center",
-            "-extent",
-            f"{OUTPUT_WIDTH}x{OUTPUT_HEIGHT}",
-            "-colorspace",
-            "sRGB",
-            "-quality",
-            JPEG_QUALITY,
-            str(output_path),
-        ]
+        # IM6: convert input ... output. command already points to convert.
+        pass
 
     result = subprocess.run(args, capture_output=True, text=True, timeout=180, env=im_env)
     if result.returncode != 0 or not output_path.exists() or output_path.stat().st_size == 0:
@@ -325,17 +307,19 @@ def extract_zip(zip_path: Path, dest_dir: Path, ignored: list[str]) -> list[Imag
             for info in zf.infolist():
                 if info.is_dir():
                     continue
-                if not zip_is_safe_member(info.filename):
-                    ignored.append(f"{info.filename} | ruta insegura dentro del ZIP")
+                normalized_name = info.filename.replace("\\", "/")
+                if not zip_is_safe_member(normalized_name):
+                    ignored.append(f"{normalized_name} | ruta insegura dentro del ZIP")
                     continue
-                if not is_image_file(Path(info.filename)):
-                    ignored.append(f"{info.filename} | extensión no soportada")
+                if not is_image_file(Path(normalized_name)):
+                    ignored.append(f"{normalized_name} | extensión no soportada")
                     continue
-                safe = safe_filename(info.filename, fallback=f"imagen-{len(items)+1}{Path(info.filename).suffix}")
+                safe = safe_filename(normalized_name, fallback=f"imagen-{len(items)+1}{Path(normalized_name).suffix}")
                 out = unique_path(dest_dir, safe)
                 with zf.open(info) as source, out.open("wb") as target:
                     shutil.copyfileobj(source, target)
-                items.append(ImageItem(out, Path(info.filename).name))
+                # Keep the ZIP internal path so rename can use the folder name as SKU.
+                items.append(ImageItem(out, normalized_name))
     except zipfile.BadZipFile as exc:
         raise ProcessingError(f"ZIP inválido: {zip_path.name}") from exc
     return items
@@ -368,6 +352,7 @@ async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[s
             items.extend(extract_zip(temp_path, input_dir, ignored))
             temp_path.unlink(missing_ok=True)
         elif is_image_file(temp_path):
+            # upload.filename can include a browser relative folder path.
             items.append(ImageItem(temp_path, upload.filename))
         else:
             ignored.append(f"{upload.filename} | extensión no soportada")
@@ -379,33 +364,74 @@ async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[s
     return items
 
 
-def sort_key_for_index(path: Path) -> int:
-    match = re.search(r"[-_](\d+)$", path.stem)
+def path_parts(name: str) -> list[str]:
+    return [part for part in name.replace("\\", "/").split("/") if part]
+
+
+def filename_stem_from_original(original_name: str) -> str:
+    parts = path_parts(original_name)
+    if not parts:
+        return Path(original_name).stem
+    return Path(parts[-1]).stem
+
+
+def original_suffix(item: ImageItem) -> str:
+    suffix = Path(filename_stem_from_original(item.original_name)).suffix
+    # Previous line intentionally cannot work on stem, so use the last path part.
+    parts = path_parts(item.original_name)
+    last = parts[-1] if parts else item.path.name
+    suffix = Path(last).suffix.lower()
+    return ".jpg" if suffix == ".jpeg" else (suffix or item.path.suffix.lower() or ".jpg")
+
+
+def sort_key_for_name(name: str) -> tuple[int, str]:
+    stem = filename_stem_from_original(name)
+    match = re.search(r"[-_](\d+)$", stem)
     if match:
-        return int(match.group(1))
-    return 0
+        return int(match.group(1)), name.lower()
+    return 0, name.lower()
+
+
+def sku_from_folder_or_filename(original_name: str) -> Optional[str]:
+    parts = path_parts(original_name)
+    if len(parts) > 1:
+        # Desktop "Renombrar Subcarpetas": SKU = all digits from folder name.
+        # Use the nearest folder first, then go outward.
+        for folder in reversed(parts[:-1]):
+            digits = re.sub(r"\D", "", folder)
+            if digits:
+                return digits.zfill(6)
+
+    # Desktop "Renombrar Archivos": SKU = leading digits from file name.
+    stem = filename_stem_from_original(original_name)
+    match = re.match(r"^(\d+)", stem)
+    if match:
+        return match.group(1).zfill(6)
+
+    return None
 
 
 def assign_output_names(items: list[ImageItem], mode: str, ignored: list[str]) -> list[ImageItem]:
-    if mode == "rename_resize":
+    if mode in {"rename", "rename_resize"}:
         grouped: dict[str, list[ImageItem]] = {}
         valid: list[ImageItem] = []
         for item in items:
-            match = re.match(r"^(\d+)", item.path.stem)
-            if not match:
-                ignored.append(f"{item.original_name} | sin número/SKU inicial para renombrar")
+            sku = sku_from_folder_or_filename(item.original_name)
+            if not sku:
+                ignored.append(f"{item.original_name} | sin número/SKU en carpeta o nombre de archivo para renombrar")
                 continue
-            sku = match.group(1).zfill(6)
             grouped.setdefault(sku, []).append(item)
             valid.append(item)
 
         for sku in sorted(grouped.keys()):
-            for index, item in enumerate(sorted(grouped[sku], key=lambda x: sort_key_for_index(x.path)), start=1):
-                item.output_name = f"P{sku}-{index}.jpg"
+            ordered = sorted(grouped[sku], key=lambda x: sort_key_for_name(x.original_name))
+            for index, item in enumerate(ordered, start=1):
+                ext = ".jpg" if mode == "rename_resize" else original_suffix(item)
+                item.output_name = f"P{sku}-{index}{ext}"
         return valid
 
     for item in items:
-        item.output_name = f"{sanitize_output_base(item.path.stem)}.jpg"
+        item.output_name = f"{sanitize_output_base(filename_stem_from_original(item.original_name))}.jpg"
     return items
 
 
@@ -413,7 +439,14 @@ def write_text(path: Path, lines: Iterable[str]) -> None:
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
-def process_items(items: list[ImageItem], output_dir: Path) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
+def copy_renamed_only(input_path: Path, output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(input_path, output_path)
+    if not output_path.exists() or output_path.stat().st_size == 0:
+        raise ProcessingError("No se pudo copiar el archivo renombrado.")
+
+
+def process_items(items: list[ImageItem], output_dir: Path, mode: str) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
     processed: list[ImageItem] = []
     review: list[ImageItem] = []
     errors: list[str] = []
@@ -422,15 +455,7 @@ def process_items(items: list[ImageItem], output_dir: Path) -> tuple[list[ImageI
 
     for item in items:
         try:
-            width, height, source = get_dimensions(item.path)
-            item.width = width
-            item.height = height
-            item.dimension_source = source
-            item.needs_review = should_review(width, height)
-            if item.needs_review:
-                review.append(item)
-
-            desired_name = item.output_name or f"{sanitize_output_base(item.path.stem)}.jpg"
+            desired_name = item.output_name or f"{sanitize_output_base(filename_stem_from_original(item.original_name))}.jpg"
             # Avoid output collisions while preserving the desktop-like base name.
             candidate = desired_name
             stem = Path(desired_name).stem
@@ -443,13 +468,39 @@ def process_items(items: list[ImageItem], output_dir: Path) -> tuple[list[ImageI
             item.output_name = candidate
 
             out_path = output_dir / candidate
-            resize_with_imagemagick(item.path, out_path)
+
+            if mode == "rename":
+                # Rename-only copies the original file without resize/conversion.
+                copy_renamed_only(item.path, out_path)
+            else:
+                width, height, source = get_dimensions(item.path)
+                item.width = width
+                item.height = height
+                item.dimension_source = source
+                item.needs_review = should_review(width, height)
+                if item.needs_review:
+                    review.append(item)
+                resize_with_imagemagick(item.path, out_path)
+
             processed.append(item)
         except Exception as exc:  # noqa: BLE001 - logged in user-facing report.
             item.error = str(exc)
             errors.append(f"{item.original_name} | {item.error}")
 
     return processed, review, errors
+
+
+def mode_label(mode: str) -> str:
+    labels = {
+        "resize": "Resize 1200x900 JPG",
+        "rename": "Renombrar P######-n",
+        "rename_resize": "Renombrar P######-n + Resize",
+    }
+    return labels.get(mode, mode)
+
+
+def output_zip_folder(mode: str) -> str:
+    return "Imagenes renombradas" if mode == "rename" else "Imagenes resizeadas"
 
 
 def create_result_zip(
@@ -474,13 +525,20 @@ def create_result_zip(
             f"lectura: {item.dimension_source}"
         )
 
+    if mode == "rename":
+        output_line = "Renombrado sin resize. Se conserva formato y tamaño original."
+        review_line = "No aplica en modo solo renombrar."
+    else:
+        output_line = f"Salida: {OUTPUT_WIDTH}x{OUTPUT_HEIGHT} JPG fondo blanco"
+        review_line = f"Criterio revisión: lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE}"
+
     resumen_lines = [
         f"{APP_NAME} v{VERSION}",
         f"Fecha: {timestamp}",
-        f"Modo: {'Renombrar + Resize' if mode == 'rename_resize' else 'Resize 1200x900 JPG'}",
+        f"Modo: {mode_label(mode)}",
         "",
-        f"Salida: {OUTPUT_WIDTH}x{OUTPUT_HEIGHT} JPG fondo blanco",
-        f"Criterio revisión: lado largo < {MIN_LONG_SIDE} o lado corto < {MIN_SHORT_SIDE}",
+        output_line,
+        review_line,
         "",
         f"Procesadas: {len(processed)}",
         f"A revisar: {len(review)}",
@@ -492,8 +550,9 @@ def create_result_zip(
     if processed:
         for item in processed:
             flag = " | REVISAR" if item.needs_review else ""
+            dims = f" | {item.width}x{item.height}" if item.width and item.height else ""
             resumen_lines.append(
-                f"- {item.original_name} -> {item.output_name} | {item.width}x{item.height}{flag}"
+                f"- {item.original_name} -> {item.output_name}{dims}{flag}"
             )
     else:
         resumen_lines.append("- No hubo imágenes procesadas.")
@@ -512,10 +571,12 @@ def create_result_zip(
     else:
         write_text(report_dir / "BajaResolucion.txt", ["Sin imágenes para revisar."])
 
-    zip_path = job_dir / "Lea Tools Resize Resultado.zip"
+    zip_path = job_dir / "Lea Tools Resultado.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for file_path in sorted(output_dir.glob("*.jpg")):
-            zf.write(file_path, arcname=f"Imagenes resizeadas/{file_path.name}")
+        folder_name = output_zip_folder(mode)
+        for file_path in sorted(output_dir.iterdir()):
+            if file_path.is_file():
+                zf.write(file_path, arcname=f"{folder_name}/{file_path.name}")
         zf.write(report_dir / "Resumen.txt", arcname="Reportes/Resumen.txt")
         zf.write(report_dir / "BajaResolucion.txt", arcname="Reportes/BajaResolucion.txt")
 
@@ -561,7 +622,7 @@ async def process(
     files: List[UploadFile] = File(...),
     mode: str = Form("resize"),
 ):
-    if mode not in {"resize", "rename_resize"}:
+    if mode not in {"resize", "rename", "rename_resize"}:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Modo inválido."})
 
     job_id = uuid.uuid4().hex
@@ -574,7 +635,10 @@ async def process(
     ignored: list[str] = []
 
     try:
-        get_imagemagick_command()
+        # Resize modes need ImageMagick. Rename-only can work by copying files.
+        if mode != "rename":
+            get_imagemagick_command()
+
         items = await save_uploads(files, input_dir, ignored)
         if not items:
             raise ProcessingError("No se recibieron imágenes válidas para procesar.")
@@ -583,15 +647,24 @@ async def process(
         if not items:
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
 
-        processed, review, errors = process_items(items, output_dir)
+        processed, review, errors = process_items(items, output_dir, mode)
         zip_path = create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode)
+
+        headers = {
+            "X-Lea-Processed": str(len(processed)),
+            "X-Lea-Review": str(len(review)),
+            "X-Lea-Ignored": str(len(ignored)),
+            "X-Lea-Errors": str(len(errors)),
+            "X-Lea-Mode": mode,
+        }
 
         # Clean the whole job folder after the response is sent.
         background_tasks.add_task(cleanup_job, job_dir)
         return FileResponse(
             path=zip_path,
             media_type="application/zip",
-            filename="Lea Tools Resize Resultado.zip",
+            filename="Lea Tools Resultado.zip",
+            headers=headers,
             background=background_tasks,
         )
     except ProcessingError as exc:

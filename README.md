@@ -1,17 +1,33 @@
-# Lea Tools - Resize & Rename Web v0.2.0
+# Lea Tools - Resize & Rename Web v0.3.0
 
 Base web para Resize & Rename usando FastAPI + ImageMagick.
 
 ## Funciones
 
-- Carga imágenes sueltas o ZIP.
+- Carga imágenes sueltas, carpetas o ZIP.
 - Resize a 1200x900 JPG.
 - Fondo blanco, centrado y auto-orientado.
-- Modo resize simple.
-- Modo renombrar como `P######-n` + resize.
+- Modo **Resize 1200x900 JPG**.
+- Modo **Solo renombrar P######-n**.
+- Modo **Renombrar P######-n + Resize**.
+- Renombrado por número/SKU al inicio del archivo o por nombre de carpeta.
+- Aviso visible cuando hay imágenes ignoradas, a revisar o con error.
 - Reporte `Resumen.txt`.
 - Reporte `BajaResolucion.txt`.
 - Criterio oficial v2.9.5: revisar si lado largo < 800 o lado corto < 500.
+
+## Cambios v0.3.0
+
+- Agrega el tercer modo: **Solo renombrar P######-n**.
+- El modo solo renombrar conserva formato y tamaño original; solo copia y cambia nombre.
+- Los modos de renombrado ahora pueden tomar el SKU desde:
+  - el inicio del nombre de archivo, como la versión desktop `Renombrar Archivos`;
+  - o los dígitos del nombre de carpeta, como la versión desktop `Renombrar Subcarpetas`.
+- La pantalla ahora avisa después de descargar el ZIP si hubo:
+  - imágenes ignoradas;
+  - imágenes a revisar;
+  - errores.
+- `Resumen.txt` mantiene el detalle completo de procesadas, ignoradas y errores.
 
 ## Corrección v0.2.0
 
@@ -47,7 +63,7 @@ Además setea variables necesarias para portable:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app:app --reload --host 127.0.0.1 --port 10000
+python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
 Abrir:
@@ -70,7 +86,7 @@ También se puede usar PowerShell antes de levantar la app:
 
 ```powershell
 $env:IMAGEMAGICK_DIR = "C:\Users\lsalazar\OneDrive - Tienda Inglesa\Escritorio\Lea Tools - Resize and Rename Edition\magick"
-uvicorn app:app --reload --host 127.0.0.1 --port 10000
+python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
 ## Probar local con Docker
@@ -89,4 +105,3 @@ http://localhost:10000
 ## Render
 
 Proyecto pensado como Web Service con Docker. Incluye `Dockerfile` y `render.yaml`.
-

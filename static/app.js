@@ -5,6 +5,7 @@ const processButton = document.getElementById('processButton');
 const statusBox = document.getElementById('status');
 const dropzone = document.getElementById('dropzone');
 const modeSelect = document.getElementById('mode');
+const modeHelp = document.getElementById('modeHelp');
 
 let selectedFiles = [];
 
@@ -21,9 +22,9 @@ function formatBytes(bytes) {
 }
 
 function addFiles(files) {
-  const existing = new Set(selectedFiles.map(f => `${f.name}-${f.size}-${f.lastModified}`));
+  const existing = new Set(selectedFiles.map(f => `${fileDisplayName(f)}-${f.size}-${f.lastModified}`));
   for (const file of files) {
-    const key = `${file.name}-${file.size}-${file.lastModified}`;
+    const key = `${fileDisplayName(file)}-${file.size}-${file.lastModified}`;
     if (!existing.has(key)) {
       selectedFiles.push(file);
       existing.add(key);
@@ -32,7 +33,54 @@ function addFiles(files) {
   renderFileList();
 }
 
+function fileDisplayName(file) {
+  return file.webkitRelativePath || file.name;
+}
+
+function isZipFile(file) {
+  return file.name.toLowerCase().endsWith('.zip');
+}
+
+function pathParts(name) {
+  return String(name || '').replaceAll('\\', '/').split('/').filter(Boolean);
+}
+
+function stripExtension(filename) {
+  const index = filename.lastIndexOf('.');
+  return index > 0 ? filename.slice(0, index) : filename;
+}
+
+function hasSkuForRename(file) {
+  // ZIP content is unknown from the browser; the backend will validate it.
+  if (isZipFile(file)) return true;
+
+  const parts = pathParts(fileDisplayName(file));
+  const parents = parts.slice(0, -1).reverse();
+
+  // Same idea as desktop "Renombrar Subcarpetas": use digits from folder name.
+  for (const folder of parents) {
+    if (folder.replace(/\D/g, '').length > 0) return true;
+  }
+
+  // Same idea as desktop "Renombrar Archivos": file starts with digits.
+  const last = parts.length ? parts[parts.length - 1] : file.name;
+  const stem = stripExtension(last);
+  return /^\d+/.test(stem);
+}
+
+function updateModeHelp() {
+  const mode = modeSelect.value;
+  if (mode === 'resize') {
+    modeHelp.textContent = 'No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.';
+  } else if (mode === 'rename') {
+    modeHelp.textContent = 'Solo copia y renombra. Usa SKU del nombre de archivo o de la carpeta. No redimensiona.';
+  } else {
+    modeHelp.textContent = 'Renombra como P######-n y además convierte a JPG 1200x900 con fondo blanco.';
+  }
+}
+
 function renderFileList() {
+  updateModeHelp();
   processButton.disabled = selectedFiles.length === 0;
   if (selectedFiles.length === 0) {
     fileList.className = 'file-list empty';
@@ -45,13 +93,26 @@ function renderFileList() {
   fileList.className = 'file-list';
   const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
   const rows = selectedFiles.slice(0, 120).map(file => {
-    const name = file.webkitRelativePath || file.name;
-    return `<div class="file-row"><strong>${escapeHtml(name)}</strong><span>${formatBytes(file.size)}</span></div>`;
+    const name = fileDisplayName(file);
+    const renameWarning = modeSelect.value !== 'resize' && !hasSkuForRename(file)
+      ? '<em class="file-warning">sin SKU/carpeta</em>'
+      : '';
+    return `<div class="file-row"><strong>${escapeHtml(name)} ${renameWarning}</strong><span>${formatBytes(file.size)}</span></div>`;
   }).join('');
   const extra = selectedFiles.length > 120 ? `<div class="file-row"><strong>+ ${selectedFiles.length - 120} archivos más</strong><span></span></div>` : '';
   fileList.innerHTML = rows + extra;
-  statusBox.className = 'status ok';
-  statusBox.textContent = `${selectedFiles.length} archivo(s) listos · ${formatBytes(total)}`;
+
+  const invalidForRename = modeSelect.value === 'resize'
+    ? 0
+    : selectedFiles.filter(file => !hasSkuForRename(file)).length;
+
+  if (invalidForRename > 0) {
+    statusBox.className = 'status warning';
+    statusBox.textContent = `${selectedFiles.length} archivo(s) listos · ${formatBytes(total)} · Aviso: ${invalidForRename} parecen no tener SKU/carpeta y podrían ignorarse.`;
+  } else {
+    statusBox.className = 'status ok';
+    statusBox.textContent = `${selectedFiles.length} archivo(s) listos · ${formatBytes(total)}`;
+  }
 }
 
 function escapeHtml(value) {
@@ -65,6 +126,7 @@ function escapeHtml(value) {
 
 fileInput.addEventListener('change', event => addFiles(event.target.files));
 folderInput.addEventListener('change', event => addFiles(event.target.files));
+modeSelect.addEventListener('change', renderFileList);
 
 ['dragenter', 'dragover'].forEach(eventName => {
   dropzone.addEventListener(eventName, event => {
@@ -89,13 +151,13 @@ processButton.addEventListener('click', async () => {
 
   const data = new FormData();
   for (const file of selectedFiles) {
-    data.append('files', file, file.webkitRelativePath || file.name);
+    data.append('files', file, fileDisplayName(file));
   }
   data.append('mode', modeSelect.value);
 
   processButton.disabled = true;
   statusBox.className = 'status';
-  statusBox.textContent = 'Procesando con ImageMagick... Esto puede demorar si la tanda es grande.';
+  statusBox.textContent = 'Procesando... Esto puede demorar si la tanda es grande.';
 
   try {
     const response = await fetch('/process', { method: 'POST', body: data });
@@ -104,18 +166,33 @@ processButton.addEventListener('click', async () => {
       throw new Error(err.error || 'No se pudo procesar la tanda.');
     }
 
+    const processed = Number(response.headers.get('X-Lea-Processed') || 0);
+    const review = Number(response.headers.get('X-Lea-Review') || 0);
+    const ignored = Number(response.headers.get('X-Lea-Ignored') || 0);
+    const errors = Number(response.headers.get('X-Lea-Errors') || 0);
+
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'Lea Tools Resize Resultado.zip';
+    link.download = 'Lea Tools Resultado.zip';
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
 
-    statusBox.className = 'status ok';
-    statusBox.textContent = 'ZIP generado correctamente. Revisá Reportes/BajaResolucion.txt si corresponde.';
+    const issues = [];
+    if (review > 0) issues.push(`${review} a revisar`);
+    if (ignored > 0) issues.push(`${ignored} ignorada(s)`);
+    if (errors > 0) issues.push(`${errors} error(es)`);
+
+    if (issues.length > 0) {
+      statusBox.className = errors > 0 ? 'status error' : 'status warning';
+      statusBox.textContent = `ZIP generado: ${processed} procesada(s), ${issues.join(', ')}. Revisá Reportes/Resumen.txt dentro del ZIP.`;
+    } else {
+      statusBox.className = 'status ok';
+      statusBox.textContent = `ZIP generado correctamente: ${processed} procesada(s), sin ignoradas ni errores.`;
+    }
   } catch (error) {
     statusBox.className = 'status error';
     statusBox.textContent = error.message;
@@ -123,3 +200,5 @@ processButton.addEventListener('click', async () => {
     processButton.disabled = selectedFiles.length === 0;
   }
 });
+
+updateModeHelp();

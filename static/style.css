@@ -246,3 +246,31 @@ select {
   .grid { grid-template-columns: 1fr; }
   .hero { align-items: flex-start; gap: 18px; flex-direction: column; }
 }
+
+.mode-help {
+  display: block;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.report-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.report-note strong { color: var(--champagne-2); }
+
+.status.warning { color: var(--champagne-2); }
+.file-warning {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--danger);
+  border: 1px solid rgba(255, 116, 116, .34);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
