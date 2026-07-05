@@ -664,7 +664,7 @@ processButton.addEventListener('click', async () => {
     } else {
       statusBox.className = 'status ok';
       statusBox.textContent = `Resultados listos correctamente: ${result.processed} procesada(s), sin ignoradas ni errores.`;
-      setState('ok', 'ZIP listo', 'Descarga arriba.');
+      setState('ok', 'ZIP listo', 'Descarga disponible.');
     }
     setStep('download');
   } catch (error) {
