@@ -5,7 +5,7 @@ const processButton = document.getElementById('processButton');
 const clearButton = document.getElementById('clearButton');
 const statusBox = document.getElementById('status');
 const dropzone = document.getElementById('dropzone');
-const modeGrid = document.getElementById('modeGrid');
+const modeSelect = document.getElementById('modeSelect');
 const modeHelp = document.getElementById('modeHelp');
 const previewList = document.getElementById('previewList');
 const previewSummary = document.getElementById('previewSummary');
@@ -21,6 +21,10 @@ const stateText = document.getElementById('stateText');
 const stepUpload = document.getElementById('stepUpload');
 const stepProcess = document.getElementById('stepProcess');
 const stepDownload = document.getElementById('stepDownload');
+const downloadBar = document.getElementById('downloadBar');
+const downloadBarTitle = document.getElementById('downloadBarTitle');
+const downloadBarText = document.getElementById('downloadBarText');
+const downloadBarActions = document.getElementById('downloadBarActions');
 
 let selectedFiles = [];
 let currentMode = 'resize';
@@ -43,6 +47,7 @@ function fileDisplayName(file) {
 }
 
 function addFiles(files) {
+  resetResultState();
   const existing = new Set(selectedFiles.map(f => `${fileDisplayName(f)}-${f.size}-${f.lastModified}`));
   for (const file of files) {
     const key = `${fileDisplayName(file)}-${file.size}-${file.lastModified}`;
@@ -54,12 +59,24 @@ function addFiles(files) {
   renderAll();
 }
 
+function hideDownloadBar() {
+  downloadBar.classList.add('hidden');
+  downloadBarTitle.textContent = 'ZIP listo';
+  downloadBarText.textContent = 'Descargá el ZIP o los reportes separados.';
+  downloadBarActions.innerHTML = '';
+}
+
+function resetResultState() {
+  hideDownloadBar();
+  resultBox.className = 'result-box muted';
+  resultBox.textContent = 'Sin procesamiento todavía.';
+}
+
 function clearSelection() {
   selectedFiles = [];
   fileInput.value = '';
   folderInput.value = '';
-  resultBox.className = 'result-box muted';
-  resultBox.textContent = 'Sin procesamiento todavía.';
+  resetResultState();
   renderAll();
 }
 
@@ -323,6 +340,17 @@ function renderResult(result) {
   const downloads = result.downloads || {};
 
   const hasIssues = review > 0 || ignored > 0 || errors > 0;
+  const downloadHtml = `
+    <a class="download-link primary-link" href="${downloads.zip || '#'}" download>Descargar ZIP</a>
+    <a class="download-link" href="${downloads.resumen || '#'}" download>Resumen.txt</a>
+    <a class="download-link" href="${downloads.baja || '#'}" download>BajaResolucion.txt</a>
+  `;
+
+  downloadBarActions.innerHTML = downloadHtml;
+  downloadBarTitle.textContent = hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos';
+  downloadBarText.textContent = `${processed} procesada(s) · ${review} a revisar · ${ignored} ignorada(s) · ${errors} error(es)`;
+  downloadBar.classList.remove('hidden');
+
   let html = `
     <div class="result-summary-grid">
       <div class="result-metric ok"><span>✅</span><strong>${processed}</strong><small>Procesadas</small></div>
@@ -330,12 +358,7 @@ function renderResult(result) {
       <div class="result-metric muted"><span>⛔</span><strong>${ignored}</strong><small>Ignoradas</small></div>
       <div class="result-metric error"><span>❌</span><strong>${errors}</strong><small>Errores</small></div>
     </div>
-    <div class="download-actions">
-      <a class="download-link primary-link" href="${downloads.zip || '#'}" download>Descargar ZIP</a>
-      <a class="download-link" href="${downloads.resumen || '#'}" download>Resumen.txt</a>
-      <a class="download-link" href="${downloads.baja || '#'}" download>BajaResolucion.txt</a>
-    </div>
-    <div class="result-title">${hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos'} · ${escapeHtml(result.mode_label || '')}</div>
+    <div class="result-title">${hasIssues ? 'Resultado listo con avisos' : 'Resultado listo sin avisos'} · ${escapeHtml(result.mode_label || '')}</div>
   `;
 
   if (result.processed_preview && result.processed_preview.length) html += issueGroup('Procesadas / preview', result.processed_preview);
@@ -377,11 +400,9 @@ fileInput.addEventListener('change', event => addFiles(event.target.files));
 folderInput.addEventListener('change', event => addFiles(event.target.files));
 clearButton.addEventListener('click', clearSelection);
 
-modeGrid.addEventListener('click', event => {
-  const button = event.target.closest('.mode-card');
-  if (!button) return;
-  currentMode = button.dataset.mode;
-  document.querySelectorAll('.mode-card').forEach(card => card.classList.toggle('active', card === button));
+modeSelect.addEventListener('change', event => {
+  currentMode = event.target.value;
+  resetResultState();
   renderAll();
 });
 
@@ -421,6 +442,7 @@ processButton.addEventListener('click', async () => {
   }
   data.append('mode', currentMode);
 
+  hideDownloadBar();
   processButton.disabled = true;
   clearButton.disabled = true;
   resultBox.className = 'result-box muted';

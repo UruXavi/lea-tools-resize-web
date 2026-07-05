@@ -47,9 +47,18 @@
         <div>
           <p class="eyebrow">Resize & Rename Edition</p>
           <h2>Procesá imágenes desde el navegador</h2>
-          <p>Subí imágenes sueltas, una carpeta o un ZIP. El servidor procesa y devuelve ZIP final, resumen y reporte de revisión.</p>
+          <p>Subí imágenes, carpeta o ZIP. Elegí el proceso, revisá el preview y descargá el resultado final.</p>
         </div>
         <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
+      </section>
+
+      <section id="downloadBar" class="download-bar card hidden">
+        <div>
+          <p class="download-eyebrow">Último resultado</p>
+          <strong id="downloadBarTitle">ZIP listo</strong>
+          <span id="downloadBarText">Descargá el ZIP o los reportes separados.</span>
+        </div>
+        <div id="downloadBarActions" class="download-actions compact"></div>
       </section>
 
       <section class="kpi-grid">
@@ -86,11 +95,13 @@
             <span>Tip: ZIP conserva mejor las carpetas cuando hay muchos productos.</span>
           </div>
 
-          <div class="mini-header">
-            <h4>Archivos cargados</h4>
-            <span id="fileSummary">Sin archivos</span>
-          </div>
-          <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
+          <details class="compact-details" id="filesDetails">
+            <summary>
+              <strong>Archivos cargados</strong>
+              <span id="fileSummary">Sin archivos</span>
+            </summary>
+            <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
+          </details>
         </section>
 
         <aside class="card process-panel">
@@ -102,20 +113,12 @@
             </div>
           </div>
 
-          <div class="mode-grid" id="modeGrid">
-            <button class="mode-card active" data-mode="resize" type="button">
-              <strong>Resize</strong>
-              <span>1200x900 JPG</span>
-            </button>
-            <button class="mode-card" data-mode="rename" type="button">
-              <strong>Solo rename</strong>
-              <span>P######-n</span>
-            </button>
-            <button class="mode-card" data-mode="rename_resize" type="button">
-              <strong>Rename + Resize</strong>
-              <span>P######-n + 1200x900</span>
-            </button>
-          </div>
+          <label class="field-label" for="modeSelect">Proceso</label>
+          <select class="mode-select" id="modeSelect">
+            <option value="resize">Resize 1200x900 JPG</option>
+            <option value="rename">Solo renombrar P######-n</option>
+            <option value="rename_resize">Renombrar P######-n + Resize</option>
+          </select>
 
           <div class="mode-help" id="modeHelp">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</div>
 
@@ -140,7 +143,7 @@
           <div class="mini-header">
             <div>
               <h4>Resultado y avisos</h4>
-              <p>Después de procesar, acá quedan KPIs, avisos y botones de descarga.</p>
+              <p>Después de procesar, acá quedan KPIs, avisos e incidencias. La descarga aparece arriba.</p>
             </div>
           </div>
           <div id="resultBox" class="result-box muted">Sin procesamiento todavía.</div>

@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v0.5
+# Lea Tools - Resize & Rename Web v0.6
 
 Versión web de Lea Tools para procesar imágenes desde navegador.
 
@@ -25,13 +25,18 @@ Una imagen va a `BajaResolucion.txt` si:
 - lado largo < 800
 - o lado corto < 500
 
+## Novedades v0.6
+
+- Barra de descarga superior: el botón **Descargar ZIP** queda más visible apenas termina el proceso.
+- Selector simple para elegir el proceso, en vez de tres tarjetas grandes.
+- Lista de archivos cargados compactada en un desplegable para limpiar la interfaz.
+- La pantalla de resultado queda más enfocada en KPIs, avisos e incidencias.
+- Mantiene límites, reportes separados y limpieza automática de resultados temporales.
+
 ## Novedades v0.5
 
 - Pantalla final con KPIs claros: procesadas, a revisar, ignoradas y errores.
-- Descargas separadas:
-  - ZIP final
-  - `Resumen.txt`
-  - `BajaResolucion.txt`
+- Descargas separadas: ZIP final, `Resumen.txt` y `BajaResolucion.txt`.
 - Límites visibles y validados para evitar tandas demasiado grandes.
 - Mensaje educativo para renombrar por carpeta/SKU.
 - Resultados temporales con limpieza automática por antigüedad.
