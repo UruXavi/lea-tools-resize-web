@@ -1,123 +1,81 @@
-# Lea Tools - Resize & Rename Web v0.4.0
+# Lea Tools - Resize & Rename Web v0.5
 
-Base web para Resize & Rename usando FastAPI + ImageMagick.
+Versión web de Lea Tools para procesar imágenes desde navegador.
 
-## Funciones
+## Modos disponibles
 
-- Carga imágenes sueltas, carpetas o ZIP.
-- Resize a 1200x900 JPG.
-- Fondo blanco, centrado y auto-orientado.
-- Modo **Resize 1200x900 JPG**.
-- Modo **Solo renombrar P######-n**.
-- Modo **Renombrar P######-n + Resize**.
-- Renombrado por número/SKU al inicio del archivo o por nombre de carpeta.
-- Preview visual de nombres de salida antes de procesar.
-- Panel visual con KPIs: seleccionadas, esperadas, avisos y peso.
-- Estado visual estilo dashboard: esperando, listo, procesando, ZIP listo o error.
-- Avisos visibles en pantalla para ignoradas, revisión y errores.
-- Reporte `Resumen.txt` dentro del ZIP.
-- Reporte `BajaResolucion.txt` dentro del ZIP.
-- Criterio oficial v2.9.5: revisar si lado largo < 800 o lado corto < 500.
+1. **Resize 1200x900 JPG**
+   - Convierte a JPG.
+   - Mantiene proporción.
+   - Centra sobre fondo blanco.
+   - Salida oficial: 1200x900.
 
-## Cambios v0.4.0
+2. **Solo renombrar P######-n**
+   - No redimensiona.
+   - No convierte formato.
+   - Copia los archivos y los renombra según SKU.
 
-- Interfaz más parecida al estilo desktop/Neon Dashboard.
-- Panel lateral con estado, pasos y configuración oficial visible.
-- KPIs superiores para controlar la tanda antes de procesar.
-- Preview de salida para ver nombres esperados antes del ZIP.
-- Lista visible de ignoradas/revisión/errores después de procesar, sin depender solo del TXT.
-- Botón para limpiar selección.
-- Mantiene los tres modos separados de v0.3.
+3. **Renombrar P######-n + Resize**
+   - Renombra y además genera JPG 1200x900.
 
-## Cambios v0.3.0
+## Regla oficial de revisión
 
-- Agrega el tercer modo: **Solo renombrar P######-n**.
-- El modo solo renombrar conserva formato y tamaño original; solo copia y cambia nombre.
-- Los modos de renombrado ahora pueden tomar el SKU desde:
-  - el inicio del nombre de archivo, como la versión desktop `Renombrar Archivos`;
-  - o los dígitos del nombre de carpeta, como la versión desktop `Renombrar Subcarpetas`.
-- La pantalla avisa después de descargar el ZIP si hubo imágenes ignoradas, a revisar o con error.
-- `Resumen.txt` mantiene el detalle completo de procesadas, ignoradas y errores.
+Una imagen va a `BajaResolucion.txt` si:
 
-## Corrección v0.2.0
+- lado largo < 800
+- o lado corto < 500
 
-Mejora la detección de ImageMagick portable en Windows.
+## Novedades v0.5
 
-La v0.1 podía encontrar `magick.exe`, pero ImageMagick portable podía fallar al leer JPG/PNG con errores como:
+- Pantalla final con KPIs claros: procesadas, a revisar, ignoradas y errores.
+- Descargas separadas:
+  - ZIP final
+  - `Resumen.txt`
+  - `BajaResolucion.txt`
+- Límites visibles y validados para evitar tandas demasiado grandes.
+- Mensaje educativo para renombrar por carpeta/SKU.
+- Resultados temporales con limpieza automática por antigüedad.
 
-```txt
-RegistryKeyLookupFailed `CoderModulesPath`
-no decode delegate for this image format
-```
+## Local con Python
 
-La v0.2 busca ImageMagick en:
-
-- variable `MAGICK_EXE`
-- variable `LEA_MAGICK_EXE`
-- variable `IMAGEMAGICK_DIR`
-- variable `LEA_IMAGEMAGICK_DIR`
-- variable `MAGICK_HOME`
-- archivo local `magick_path.txt`
-- carpeta `magick` junto al proyecto
-- carpeta `ImageMagick` junto al proyecto
-
-Además setea variables necesarias para portable:
-
-- `MAGICK_HOME`
-- `MAGICK_CONFIGURE_PATH`
-- `MAGICK_CODER_MODULE_PATH` cuando existe `modules/coders`
-
-## Probar local con Python
+Crear entorno:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
+
+Si usás ImageMagick portable en Windows, crear `magick_path.txt` con la ruta de la carpeta donde está `magick.exe`.
+
+Levantar:
+
+```powershell
 python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
 Abrir:
 
-```txt
+```text
 http://127.0.0.1:10000
 ```
 
-## Indicar ImageMagick portable en Windows
+## Docker / Render
 
-Opción simple: copiar `magick_path.example.txt` como `magick_path.txt` y dejar adentro la ruta de la carpeta donde está `magick.exe`.
+El proyecto incluye `Dockerfile` y `render.yaml`. En Render usar **Web Service / Docker**.
 
-Ejemplo de `magick_path.txt`:
+En Docker/Render no se usa `magick_path.txt`; ImageMagick se instala dentro del contenedor.
 
-```txt
-C:\Users\lsalazar\OneDrive - Tienda Inglesa\Escritorio\Lea Tools - Resize and Rename Edition\magick
+## Variables opcionales
+
+```text
+OUTPUT_WIDTH=1200
+OUTPUT_HEIGHT=900
+MIN_LONG_SIDE=800
+MIN_SHORT_SIDE=500
+JPEG_QUALITY=90
+MAX_FILES=500
+MAX_TOTAL_UPLOAD_MB=512
+JOB_TTL_MINUTES=90
 ```
-
-También se puede usar PowerShell antes de levantar la app:
-
-```powershell
-$env:IMAGEMAGICK_DIR = "C:\Users\lsalazar\OneDrive - Tienda Inglesa\Escritorio\Lea Tools - Resize and Rename Edition\magick"
-python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
-```
-
-## Probar local con Docker
-
-```bash
-docker build -t lea-tools-resize-web .
-docker run --rm -p 10000:10000 lea-tools-resize-web
-```
-
-Abrir:
-
-```txt
-http://localhost:10000
-```
-
-## Render
-
-Proyecto pensado como Web Service con Docker. Incluye `Dockerfile` y `render.yaml`.
-
-Para actualizar Render:
-
-1. Subir cambios a GitHub.
-2. Esperar auto deploy o usar **Manual Deploy > Deploy latest commit**.
-3. Probar `/health`.

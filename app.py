@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -28,6 +28,7 @@ JPEG_QUALITY = os.getenv("JPEG_QUALITY", "90")
 MAX_FILES = int(os.getenv("MAX_FILES", "500"))
 MAX_TOTAL_UPLOAD_MB = int(os.getenv("MAX_TOTAL_UPLOAD_MB", "512"))
 MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
+JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 ALLOWED_UPLOAD_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS | {".zip"}
@@ -601,6 +602,39 @@ def cleanup_job(path: Path) -> None:
         pass
 
 
+def cleanup_stale_jobs() -> None:
+    """Clean old temporary jobs so Render/local disk does not fill up."""
+    cutoff = datetime.now().timestamp() - (JOB_TTL_MINUTES * 60)
+    try:
+        for child in TMP_ROOT.iterdir():
+            if not child.is_dir():
+                continue
+            try:
+                if child.stat().st_mtime < cutoff:
+                    cleanup_job(child)
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+
+def preview_lines(lines: list[str], max_items: int = 12) -> list[str]:
+    if len(lines) <= max_items:
+        return lines
+    return lines[:max_items] + [f"... y {len(lines) - max_items} más en Reportes/Resumen.txt"]
+
+
+def processed_preview_lines(items: list[ImageItem], max_items: int = 12) -> list[str]:
+    lines: list[str] = []
+    for item in items[:max_items]:
+        dims = f" | {item.width}x{item.height}" if item.width and item.height else ""
+        flag = " | REVISAR" if item.needs_review else ""
+        lines.append(f"{item.original_name} -> {item.output_name}{dims}{flag}")
+    if len(items) > max_items:
+        lines.append(f"... y {len(items) - max_items} más en Reportes/Resumen.txt")
+    return lines
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     return templates.TemplateResponse(
@@ -629,12 +663,13 @@ async def health():
 
 @app.post("/process")
 async def process(
-    background_tasks: BackgroundTasks,
     files: List[UploadFile] = File(...),
     mode: str = Form("resize"),
 ):
     if mode not in {"resize", "rename", "rename_resize"}:
         return JSONResponse(status_code=400, content={"ok": False, "error": "Modo inválido."})
+
+    cleanup_stale_jobs()
 
     job_id = uuid.uuid4().hex
     job_dir = TMP_ROOT / job_id
@@ -659,35 +694,64 @@ async def process(
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
 
         processed, review, errors = process_items(items, output_dir, mode)
-        zip_path = create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode)
+        create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode)
 
         review_preview = [
             f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
             for item in review
         ]
-        headers = {
-            "X-Lea-Processed": str(len(processed)),
-            "X-Lea-Review": str(len(review)),
-            "X-Lea-Ignored": str(len(ignored)),
-            "X-Lea-Errors": str(len(errors)),
-            "X-Lea-Mode": mode,
-            "X-Lea-Ignored-Preview": header_preview(ignored),
-            "X-Lea-Errors-Preview": header_preview(errors),
-            "X-Lea-Review-Preview": header_preview(review_preview),
-        }
 
-        # Clean the whole job folder after the response is sent.
-        background_tasks.add_task(cleanup_job, job_dir)
-        return FileResponse(
-            path=zip_path,
-            media_type="application/zip",
-            filename="Lea Tools Resultado.zip",
-            headers=headers,
-            background=background_tasks,
-        )
+        return {
+            "ok": True,
+            "job_id": job_id,
+            "version": VERSION,
+            "mode": mode,
+            "mode_label": mode_label(mode),
+            "processed": len(processed),
+            "review": len(review),
+            "ignored": len(ignored),
+            "errors": len(errors),
+            "processed_preview": processed_preview_lines(processed),
+            "review_preview": preview_lines(review_preview),
+            "ignored_preview": preview_lines(ignored),
+            "errors_preview": preview_lines(errors),
+            "downloads": {
+                "zip": f"/download/{job_id}/zip",
+                "resumen": f"/download/{job_id}/resumen",
+                "baja": f"/download/{job_id}/baja",
+            },
+            "expires_minutes": JOB_TTL_MINUTES,
+        }
     except ProcessingError as exc:
         cleanup_job(job_dir)
         return JSONResponse(status_code=400, content={"ok": False, "error": str(exc)})
     except Exception as exc:  # noqa: BLE001
         cleanup_job(job_dir)
         return JSONResponse(status_code=500, content={"ok": False, "error": f"Error procesando imágenes: {exc}"})
+
+
+@app.get("/download/{job_id}/{kind}")
+async def download_result(job_id: str, kind: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Resultado no encontrado."})
+
+    job_dir = TMP_ROOT / job_id
+    paths = {
+        "zip": (job_dir / "Lea Tools Resultado.zip", "application/zip", "Lea Tools Resultado.zip"),
+        "resumen": (job_dir / "reportes" / "Resumen.txt", "text/plain; charset=utf-8", "Resumen.txt"),
+        "baja": (job_dir / "reportes" / "BajaResolucion.txt", "text/plain; charset=utf-8", "BajaResolucion.txt"),
+    }
+    if kind not in paths:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Descarga inválida."})
+
+    path, media_type, filename = paths[kind]
+    if not path.exists():
+        return JSONResponse(
+            status_code=404,
+            content={
+                "ok": False,
+                "error": "El resultado ya no está disponible. Procesá la tanda otra vez.",
+            },
+        )
+
+    return FileResponse(path=path, media_type=media_type, filename=filename)

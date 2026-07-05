@@ -38,6 +38,7 @@
         <p><strong>Fondo:</strong> blanco · centrado</p>
         <p><strong>Revisión:</strong> lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</p>
         <p><strong>Límite:</strong> {{ max_files }} imágenes / {{ max_mb }} MB</p>
+        <p><strong>Reportes:</strong> ZIP + Resumen + BajaResolucion</p>
       </div>
     </aside>
 
@@ -46,7 +47,7 @@
         <div>
           <p class="eyebrow">Resize & Rename Edition</p>
           <h2>Procesá imágenes desde el navegador</h2>
-          <p>Subí imágenes sueltas, una carpeta o un ZIP. El servidor procesa y devuelve un ZIP final con reportes.</p>
+          <p>Subí imágenes sueltas, una carpeta o un ZIP. El servidor procesa y devuelve ZIP final, resumen y reporte de revisión.</p>
         </div>
         <button id="clearButton" class="ghost" disabled>Limpiar selección</button>
       </section>
@@ -64,7 +65,7 @@
             <span>1</span>
             <div>
               <h3>Cargar imágenes</h3>
-              <p>Para usar “renombrar por carpeta”, lo más seguro es subir una carpeta desde el botón o un ZIP con subcarpetas.</p>
+              <p>Para renombrar por carpeta, subí una carpeta o un ZIP con carpetas nombradas con el SKU. Ejemplo: carpeta 123456 → P123456-1.jpg.</p>
             </div>
           </div>
 
@@ -118,7 +119,7 @@
 
           <div class="mode-help" id="modeHelp">No cambia nombres por SKU. Convierte a JPG 1200x900 con fondo blanco.</div>
 
-          <button id="processButton" class="primary" disabled>Procesar y descargar ZIP</button>
+          <button id="processButton" class="primary" disabled>Procesar tanda</button>
           <div id="status" class="status">Esperando archivos.</div>
         </aside>
       </section>
@@ -139,7 +140,7 @@
           <div class="mini-header">
             <div>
               <h4>Resultado y avisos</h4>
-              <p>Después de procesar, acá queda el resumen visible.</p>
+              <p>Después de procesar, acá quedan KPIs, avisos y botones de descarga.</p>
             </div>
           </div>
           <div id="resultBox" class="result-box muted">Sin procesamiento todavía.</div>
@@ -148,6 +149,13 @@
     </section>
   </main>
 
+  <script>
+    window.LEA_CONFIG = {
+      maxFiles: {{ max_files }},
+      maxBytes: {{ max_mb }} * 1024 * 1024,
+      maxMb: {{ max_mb }}
+    };
+  </script>
   <script src="/static/app.js"></script>
 </body>
 </html>
