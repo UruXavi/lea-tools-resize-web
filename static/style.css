@@ -474,3 +474,59 @@ button.download-link { cursor: pointer; font-family: inherit; }
   background: rgba(0,0,0,.18);
   font-size: 12px;
 }
+
+/* v1.4 selection/config workflow */
+.selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 0 0;
+}
+.selection-actions span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.file-row span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.file-remove {
+  width: 25px;
+  height: 25px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 116, 116, .26);
+  color: #ffd0d0;
+  background: rgba(255, 116, 116, .08);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 950;
+  line-height: 1;
+}
+.file-remove:hover { border-color: rgba(255,116,116,.55); background: rgba(255,116,116,.15); }
+.advanced-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.subtle-mini {
+  color: var(--muted);
+  border-color: var(--line-soft);
+  background: rgba(255,255,255,.035);
+}
+.advanced-saved-status {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 2px;
+}
+@media (max-width: 680px) {
+  .advanced-actions { align-items: stretch; }
+  .advanced-actions .mini-button { flex: 1 1 auto; }
+}

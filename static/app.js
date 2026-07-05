@@ -40,6 +40,11 @@ const minShortInput = document.getElementById('minShortInput');
 const resetAdvancedButton = document.getElementById('resetAdvancedButton');
 const historyList = document.getElementById('historyList');
 const clearHistoryButton = document.getElementById('clearHistoryButton');
+const removeWarningsButton = document.getElementById('removeWarningsButton');
+const selectionHint = document.getElementById('selectionHint');
+const saveConfigButton = document.getElementById('saveConfigButton');
+const forgetConfigButton = document.getElementById('forgetConfigButton');
+const advancedSavedStatus = document.getElementById('advancedSavedStatus');
 
 let selectedFiles = [];
 let currentMode = 'resize';
@@ -47,6 +52,7 @@ let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
 const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+const ADVANCED_CONFIG_KEY = 'leaToolsResizeAdvancedConfig';
 
 function loadHistory() {
   try {
@@ -172,10 +178,85 @@ function advancedIsOfficial(config) {
     && config.minShortSide === (LEA_CONFIG.minShortSide || 500);
 }
 
+
+function configsAreEqual(a, b) {
+  if (!a || !b) return false;
+  return Number(a.outputWidth) === Number(b.outputWidth)
+    && Number(a.outputHeight) === Number(b.outputHeight)
+    && Number(a.jpegQuality) === Number(b.jpegQuality)
+    && String(a.backgroundColor || '').toLowerCase() === String(b.backgroundColor || '').toLowerCase()
+    && Number(a.minLongSide) === Number(b.minLongSide)
+    && Number(a.minShortSide) === Number(b.minShortSide);
+}
+
+function loadSavedAdvancedConfig() {
+  try {
+    const raw = localStorage.getItem(ADVANCED_CONFIG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function applyAdvancedConfig(config) {
+  if (!config) return;
+  outputWidthInput.value = clampNumber(config.outputWidth, 100, 5000, LEA_CONFIG.outputWidth || 1200);
+  outputHeightInput.value = clampNumber(config.outputHeight, 100, 5000, LEA_CONFIG.outputHeight || 900);
+  jpegQualityInput.value = clampNumber(config.jpegQuality, 1, 100, LEA_CONFIG.jpegQuality || 90);
+  backgroundColorInput.value = config.backgroundColor || LEA_CONFIG.backgroundColor || '#ffffff';
+  minLongInput.value = clampNumber(config.minLongSide, 1, 5000, LEA_CONFIG.minLongSide || 800);
+  minShortInput.value = clampNumber(config.minShortSide, 1, 5000, LEA_CONFIG.minShortSide || 500);
+}
+
+function applySavedAdvancedConfig() {
+  const saved = loadSavedAdvancedConfig();
+  if (saved) applyAdvancedConfig(saved);
+}
+
+function saveAdvancedConfig() {
+  try {
+    localStorage.setItem(ADVANCED_CONFIG_KEY, JSON.stringify(getAdvancedConfig()));
+    statusBox.className = 'status ok';
+    statusBox.textContent = 'Configuración recordada en este navegador.';
+    setState('ok', 'Config guardada', 'Se aplicará en próximas tandas.');
+  } catch {
+    statusBox.className = 'status warning';
+    statusBox.textContent = 'No se pudo guardar la configuración en este navegador.';
+  }
+  renderAll();
+}
+
+function forgetAdvancedConfig() {
+  try {
+    localStorage.removeItem(ADVANCED_CONFIG_KEY);
+    statusBox.className = 'status ok';
+    statusBox.textContent = 'Configuración recordada borrada.';
+    setState('ok', 'Config borrada', 'Queda la configuración actual en pantalla.');
+  } catch {
+    statusBox.className = 'status warning';
+    statusBox.textContent = 'No se pudo borrar la configuración recordada.';
+  }
+  renderAll();
+}
+
 function updateAdvancedSummary() {
   const config = getAdvancedConfig();
   const label = `${config.outputWidth}x${config.outputHeight} · calidad ${config.jpegQuality} · revisión ${config.minLongSide}/${config.minShortSide}`;
   advancedSummary.textContent = advancedIsOfficial(config) ? `Oficial: ${label}` : `Personalizado: ${label}`;
+
+  if (advancedSavedStatus) {
+    const saved = loadSavedAdvancedConfig();
+    if (!saved) {
+      advancedSavedStatus.textContent = advancedIsOfficial(config) ? 'Config oficial.' : 'Config personalizada no guardada.';
+    } else if (configsAreEqual(saved, config)) {
+      advancedSavedStatus.textContent = 'Config recordada en este navegador.';
+    } else {
+      advancedSavedStatus.textContent = 'Hay una config recordada distinta.';
+    }
+  }
 }
 
 function resizeLabel() {
@@ -200,11 +281,15 @@ function fileDisplayName(file) {
   return file.webkitRelativePath || file.name;
 }
 
+function fileKey(file) {
+  return `${fileDisplayName(file)}-${file.size}-${file.lastModified}`;
+}
+
 function addFiles(files) {
   resetResultState();
-  const existing = new Set(selectedFiles.map(f => `${fileDisplayName(f)}-${f.size}-${f.lastModified}`));
+  const existing = new Set(selectedFiles.map(fileKey));
   for (const file of files) {
-    const key = `${fileDisplayName(file)}-${file.size}-${file.lastModified}`;
+    const key = fileKey(file);
     if (!existing.has(key)) {
       selectedFiles.push(file);
       existing.add(key);
@@ -228,6 +313,26 @@ function resetResultState() {
 
 function clearSelection() {
   selectedFiles = [];
+  fileInput.value = '';
+  folderInput.value = '';
+  resetResultState();
+  renderAll();
+}
+
+function removeFileAt(index) {
+  if (index < 0 || index >= selectedFiles.length) return;
+  selectedFiles.splice(index, 1);
+  fileInput.value = '';
+  folderInput.value = '';
+  resetResultState();
+  renderAll();
+}
+
+function removeWarningFiles() {
+  const preview = expectedOutputs();
+  const ignoredNames = new Set(preview.ignored.map(row => row.input));
+  if (!ignoredNames.size) return;
+  selectedFiles = selectedFiles.filter(file => !ignoredNames.has(fileDisplayName(file)));
   fileInput.value = '';
   folderInput.value = '';
   resetResultState();
@@ -437,6 +542,8 @@ function renderAll() {
 
   processButton.disabled = selectedFiles.length === 0 || limitIssues.length > 0;
   clearButton.disabled = selectedFiles.length === 0;
+  if (removeWarningsButton) removeWarningsButton.disabled = preview.ignored.length === 0;
+  if (selectionHint) selectionHint.textContent = preview.ignored.length > 0 ? `${preview.ignored.length} archivo(s) con aviso.` : 'Podés sacar archivos puntuales con ×.';
 
   kpiSelected.textContent = selectedFiles.length;
   kpiExpected.textContent = preview.rows.length;
@@ -453,6 +560,8 @@ function renderAll() {
     renderThumbPreview(preview);
     statusBox.className = 'status';
     statusBox.textContent = 'Esperando archivos.';
+    if (removeWarningsButton) removeWarningsButton.disabled = true;
+    if (selectionHint) selectionHint.textContent = 'Podés sacar archivos puntuales con ×.';
     setState('', 'Esperando', 'Cargá imágenes.');
     renderPreflight(preview, limitIssues);
     setStep('upload');
@@ -483,13 +592,13 @@ function renderAll() {
 function renderFileList(preview) {
   fileList.className = 'file-list';
   const invalidNames = new Set(preview.ignored.map(x => x.input));
-  const rows = selectedFiles.slice(0, 80).map(file => {
+  const rows = selectedFiles.slice(0, 80).map((file, index) => {
     const name = fileDisplayName(file);
     const renameWarning = currentMode !== 'resize' && invalidNames.has(name)
       ? '<em class="file-warning">sin SKU/carpeta</em>'
       : '';
     const zipTag = isZipFile(file) ? '<em class="file-warning">ZIP</em>' : '';
-    return `<div class="file-row"><strong>${escapeHtml(name)} ${renameWarning} ${zipTag}</strong><span>${formatBytes(file.size)}</span></div>`;
+    return `<div class="file-row"><strong>${escapeHtml(name)} ${renameWarning} ${zipTag}</strong><span>${formatBytes(file.size)} <button class="file-remove" type="button" data-index="${index}" title="Quitar archivo">×</button></span></div>`;
   }).join('');
   const extra = selectedFiles.length > 80 ? `<div class="file-row"><strong>+ ${selectedFiles.length - 80} archivos más</strong><span></span></div>` : '';
   fileList.innerHTML = rows + extra;
@@ -653,7 +762,13 @@ function escapeHtml(value) {
 fileInput.addEventListener('change', event => addFiles(event.target.files));
 folderInput.addEventListener('change', event => addFiles(event.target.files));
 clearButton.addEventListener('click', clearSelection);
+if (removeWarningsButton) removeWarningsButton.addEventListener('click', removeWarningFiles);
 helpButton.addEventListener('click', openHelp);
+fileList.addEventListener('click', event => {
+  const button = event.target.closest('.file-remove');
+  if (!button) return;
+  removeFileAt(Number(button.dataset.index));
+});
 closeHelpButton.addEventListener('click', closeHelp);
 helpModal.addEventListener('click', event => {
   if (event.target === helpModal) closeHelp();
@@ -669,6 +784,8 @@ document.addEventListener('keydown', event => {
   });
 });
 resetAdvancedButton.addEventListener('click', resetAdvancedConfig);
+if (saveConfigButton) saveConfigButton.addEventListener('click', saveAdvancedConfig);
+if (forgetConfigButton) forgetConfigButton.addEventListener('click', forgetAdvancedConfig);
 if (clearHistoryButton) {
   clearHistoryButton.addEventListener('click', () => {
     processHistory = [];
@@ -786,5 +903,6 @@ processButton.addEventListener('click', async () => {
 });
 
 window.addEventListener('beforeunload', clearThumbUrls);
+applySavedAdvancedConfig();
 renderHistory();
 renderAll();

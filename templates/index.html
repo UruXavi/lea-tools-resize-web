@@ -70,6 +70,10 @@
                 <summary><strong>Archivos cargados</strong><span id="fileSummary">Sin archivos</span></summary>
                 <div id="fileList" class="file-list empty">Sin archivos seleccionados.</div>
               </details>
+              <div class="selection-actions">
+                <button id="removeWarningsButton" class="mini-button" type="button" disabled>Quitar con aviso</button>
+                <span id="selectionHint">Podés sacar archivos puntuales con ×.</span>
+              </div>
             </div>
           </div>
         </section>
@@ -110,7 +114,12 @@
             <label>Revisar lado largo &lt; <input id="minLongInput" type="number" min="1" max="5000" value="{{ min_long }}"></label>
             <label>Revisar lado corto &lt; <input id="minShortInput" type="number" min="1" max="5000" value="{{ min_short }}"></label>
           </div>
-          <button id="resetAdvancedButton" class="mini-button" type="button">Restaurar configuración oficial</button>
+          <div class="advanced-actions">
+            <button id="resetAdvancedButton" class="mini-button" type="button">Restaurar oficial</button>
+            <button id="saveConfigButton" class="mini-button" type="button">Recordar config</button>
+            <button id="forgetConfigButton" class="mini-button subtle-mini" type="button">Borrar recordada</button>
+            <span id="advancedSavedStatus" class="advanced-saved-status">Config oficial.</span>
+          </div>
         </details>
 
         <section id="downloadBar" class="download-bar card hidden">
@@ -180,6 +189,7 @@
         <div class="help-item"><strong>Revisión</strong><p>Marca baja resolución si lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}.</p></div>
         <div class="help-item"><strong>Reportes</strong><p>El ZIP trae Resumen.txt, BajaResolucion.txt y Reporte.xlsx con filtros para revisar.</p></div>
         <div class="help-item"><strong>Compartir resumen</strong><p>Al finalizar podés copiar el resumen para pegarlo en Teams o correo.</p></div>
+        <div class="help-item"><strong>Configuración</strong><p>Podés recordar opciones personalizadas en este navegador o volver a la configuración oficial.</p></div>
       </div>
     </div>
   </div>

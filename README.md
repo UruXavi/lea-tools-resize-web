@@ -1,6 +1,6 @@
-# Lea Tools - Resize & Rename Web v1.3
+# Lea Tools - Resize & Rename Web v1.4
 
-Versión pulida sobre la base visual aprobada v1.2.
+Versión sobre la base visual aprobada v1.2/v1.3, sumando mejoras de uso diario sin cambiar el flujo principal.
 
 ## Incluye
 
@@ -8,7 +8,9 @@ Versión pulida sobre la base visual aprobada v1.2.
 - Login con contraseña (`ACCESS_PASSWORD`, default `Contenidos2026`).
 - Tres modos: resize, solo renombrar y renombrar + resize.
 - Opciones avanzadas por tanda.
+- Configuración avanzada recordable en el navegador.
 - Miniaturas/preview.
+- Gestión de selección: quitar archivos puntuales y quitar archivos con aviso.
 - ZIP final con `Resumen.txt`, `BajaResolucion.txt` y `Reporte.xlsx`.
 - Botón para copiar resumen rápido.
 - Historial de tandas de la sesión.
