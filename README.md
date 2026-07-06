@@ -1,56 +1,41 @@
-# Lea Tools - Resize & Rename Web v1.5.2
+# Lea Tools - Resize & Rename Web v1.6
 
-Versión sobre la base visual aprobada v1.2/v1.3/v1.4, manteniendo el flujo simple y agregando mejoras para validar antes de procesar.
+Herramienta web interna para procesar imágenes del equipo de Contenidos.
 
-## Configuración oficial
+## Funciones principales
 
-**Tienda Volar - Tienda Inglesa**
-
-- Salida: 1200×900 px
-- Formato: JPG
-- Fondo: blanco
-- Calidad: 90
-- Revisión: lado largo < 800 o lado corto < 500
-
-## Incluye
-
-- Tres modos:
-  - Resize JPG
-  - Solo renombrar P######-n
-  - Renombrar P######-n + Resize
-- Presets rápidos:
-  - Tienda Volar - Tienda Inglesa
-  - Cuadrada 1000×1000 JPG
-  - Alta 1600×1200 JPG
-  - Solo rename original
-- Orden para renombrar:
-  - Por nombre
-  - Por carpeta
-  - Por peso
-- Botón **Validar** sin procesar.
-- Preflight más claro antes de procesar.
-- Detección de nombres repetidos y ajustes de nombre final.
-- Preview más claro de original → salida.
-- Quitar archivos puntuales y quitar archivos con aviso.
-- Configuración avanzada recordable en el navegador.
-- Reportes:
-  - ZIP final
-  - Reporte.xlsx
-  - Resumen.txt
-  - BajaResolucion.txt
-- Login con contraseña configurable por variable de entorno `ACCESS_PASSWORD`.
+- Resize a JPG con fondo blanco y centrado.
+- Renombrado `P######-n` por carpeta o por nombre de archivo.
+- Modo combinado: renombrar + resize.
+- Preset oficial **Tienda Volar - Tienda Inglesa**: `1200x900`, calidad `90`, revisión `800/500`.
+- Opciones personalizadas por tanda.
+- Validación previa, preview, detección de avisos y nombres repetidos.
+- ZIP final con imágenes y reportes.
+- `Reporte.xlsx`, `Resumen.txt` y `BajaResolucion.txt`.
+- Acceso por contraseña mediante variable de entorno.
+- Docker listo para Render o servidor interno.
 
 ## Deploy recomendado
 
-Render Web Service con Docker.
+Para Sistemas, ver:
 
-## Variable de entorno recomendada
+- `docs/DEPLOY_SISTEMAS.md`
+- `.env.example`
+- `docker-compose.yml`
 
-```text
-ACCESS_PASSWORD=Contenidos2026
+## Variables principales
+
+```env
+ACCESS_PASSWORD=Contenidos2027
+AUTH_SECRET=cambiar-por-un-secreto-largo
+MAX_FILES=500
+MAX_TOTAL_UPLOAD_MB=512
+JOB_TTL_MINUTES=90
 ```
 
-## Ejecución local
+`ACCESS_PASSWORD` es obligatoria/recomendada en producción. Si no existe, la app usa un valor por defecto solo para pruebas.
+
+## Ejecutar local con Python
 
 ```powershell
 python -m venv .venv
@@ -59,18 +44,26 @@ pip install -r requirements.txt
 python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
-Para usar ImageMagick portable en local, crear `magick_path.txt` con la ruta de la carpeta donde está `magick.exe`.
+En Windows local con ImageMagick portable, crear `magick_path.txt` apuntando a la carpeta donde está `magick.exe`.
 
+## Ejecutar con Docker
 
-## v1.5.2
+```bash
+docker build -t lea-tools-resize-web .
+docker run -d --name lea-tools-resize-web -p 10000:10000 -e ACCESS_PASSWORD="Contenidos2027" lea-tools-resize-web
+```
 
-- Corrige el preset Personalizado: ahora abre automáticamente Opciones personalizadas.
-- Agrega botón visible “Editar parámetros” al elegir Personalizado.
-- Mantiene la lógica de v1.5 y evita que el selector vuelva a Oficial antes de editar.
+O con compose:
 
-## v1.5.2 - Diagnóstico de contraseña Render
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
 
-- La app ahora acepta `ACCESS_PASSWORD`, `LEA_TOOLS_PASSWORD` o `APP_PASSWORD`.
-- Limpia espacios/comillas accidentales en la variable.
-- `/health` muestra `password_source` y `password_from_environment` sin exponer la contraseña.
-- La pantalla de login indica si la clave viene de variable de entorno o del valor por defecto.
+## Health check
+
+```text
+/health
+```
+
+Devuelve versión, estado de ImageMagick, límites configurados y si la contraseña viene de variable de entorno. No expone la contraseña.

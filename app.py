@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.5.2"
+VERSION = "1.6"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -60,6 +60,8 @@ ACCESS_PASSWORD, ACCESS_PASSWORD_SOURCE = read_access_password()
 AUTH_SECRET = os.getenv("AUTH_SECRET", ACCESS_PASSWORD + ":lea-tools-resize-web")
 AUTH_COOKIE_NAME = "lea_tools_access"
 AUTH_MAX_AGE_SECONDS = int(os.getenv("AUTH_MAX_AGE_SECONDS", str(8 * 60 * 60)))
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in {"1", "true", "yes", "si", "sí"}
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").strip().lower() or "lax"
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 ALLOWED_UPLOAD_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS | {".zip"}
@@ -71,6 +73,20 @@ TMP_ROOT.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title=APP_NAME, version=VERSION)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Small production hardening for internal deployment.
+
+    It does not replace network/VPN controls, but it avoids a few common browser risks.
+    """
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 
 @dataclass(frozen=True)
@@ -990,7 +1006,8 @@ async def login_submit(request: Request, password: str = Form("")):
             value=auth_token(),
             max_age=AUTH_MAX_AGE_SECONDS,
             httponly=True,
-            samesite="lax",
+            secure=COOKIE_SECURE,
+            samesite=COOKIE_SAMESITE,
         )
         return response
 
@@ -1020,6 +1037,12 @@ async def health():
             "command": cmd,
             "password_source": ACCESS_PASSWORD_SOURCE,
             "password_from_environment": ACCESS_PASSWORD_SOURCE != "default",
+            "limits": {
+                "max_files": MAX_FILES,
+                "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
+                "job_ttl_minutes": JOB_TTL_MINUTES,
+            },
+            "cookie_secure": COOKIE_SECURE,
         }
     except Exception as exc:  # noqa: BLE001
         return JSONResponse(status_code=500, content={"ok": False, "error": str(exc)})

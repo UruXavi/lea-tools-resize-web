@@ -1,0 +1,11 @@
+services:
+  lea-tools-resize-web:
+    build: .
+    container_name: lea-tools-resize-web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-10000}:10000"
+    env_file:
+      - .env
+    environment:
+      PORT: 10000
