@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.8.1.1 RC
+# Lea Tools - Resize & Rename Web v1.8.2.1.1 RC
 
 Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
@@ -14,7 +14,7 @@ Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Ingle
 - Login por contraseña configurable con variable de entorno.
 - Deploy con Docker + ImageMagick.
 
-## Release Candidate v1.8.1.1
+## Release Candidate v1.8.2.1.1
 
 Esta versión suma elementos para cierre y entrega a Sistemas:
 
@@ -75,3 +75,16 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 - `/sample-package` descarga ZIP de prueba.
 - `POST /admin/cleanup` limpieza manual de temporales, requiere sesión.
 
+
+
+## v1.8.2 - Tandas grandes
+
+Esta versión procesa las tandas en segundo plano: primero recibe el ZIP/imágenes, devuelve un `job_id` y la interfaz consulta `/job/{job_id}/status` hasta que el ZIP final queda listo. Esto evita cortes por timeout del navegador/proxy en tandas grandes, por ejemplo ZIPs de 200+ MB.
+
+Variables recomendadas para tandas grandes en Render:
+
+```env
+MAX_TOTAL_UPLOAD_MB=512
+MAX_SINGLE_FILE_MB=75
+MAX_ZIP_FILE_MB=512
+```

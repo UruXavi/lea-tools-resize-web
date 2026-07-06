@@ -1024,6 +1024,47 @@ dropzone.addEventListener('drop', event => {
   addFiles(event.dataTransfer.files);
 });
 
+
+async function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function pollJobStatus(statusUrl) {
+  const started = Date.now();
+  const maxWaitMs = 30 * 60 * 1000;
+  while (Date.now() - started < maxWaitMs) {
+    await sleep(1800);
+    const response = await fetch(statusUrl, { cache: 'no-store' });
+    const rawText = await response.text();
+    let status = null;
+    try {
+      status = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      status = null;
+    }
+    if (!response.ok || !status) {
+      throw new Error((status && status.error) || rawText || 'No se pudo consultar el estado del proceso.');
+    }
+
+    if (status.state === 'done') {
+      return status;
+    }
+    if (status.state === 'error' || status.ok === false) {
+      throw new Error(status.error || status.message || 'El procesamiento falló en el servidor.');
+    }
+
+    const current = Number(status.current || 0);
+    const total = Number(status.total || 0);
+    const msg = status.message || 'Procesando en servidor...';
+    statusBox.className = 'status';
+    statusBox.textContent = total ? `${msg} · ${current}/${total}` : msg;
+    resultBox.className = 'result-box muted';
+    resultBox.textContent = total ? `Procesando en servidor... ${current}/${total}` : 'Procesando en servidor...';
+    setState('processing', 'Procesando', total ? `${current}/${total}` : msg);
+  }
+  throw new Error('El procesamiento demoró demasiado. Probá dividir la tanda en partes más chicas.');
+}
+
 processButton.addEventListener('click', async () => {
   if (selectedFiles.length === 0) return;
 
@@ -1085,7 +1126,16 @@ processButton.addEventListener('click', async () => {
       if (serverMessage && serverMessage.trim()) {
         throw new Error(serverMessage.trim().slice(0, 600));
       }
-      throw new Error('No se pudo procesar la tanda. Si la tanda pesa mucho, probá subirla como ZIP o dividirla en partes más chicas.');
+      throw new Error('No se pudo recibir la tanda. Si pesa mucho, probá subirla como ZIP o dividirla en partes más chicas.');
+    }
+
+    if (result.queued && result.status_url) {
+      statusBox.className = 'status';
+      statusBox.textContent = result.message || 'Tanda recibida. Procesando en segundo plano...';
+      resultBox.className = 'result-box muted';
+      resultBox.textContent = `Procesando en servidor... 0/${Number(result.total || 0)}`;
+      setState('processing', 'Procesando', 'La tanda quedó en cola. No cierres esta pestaña hasta ver la descarga.');
+      result = await pollJobStatus(result.status_url);
     }
 
     renderResult(result);

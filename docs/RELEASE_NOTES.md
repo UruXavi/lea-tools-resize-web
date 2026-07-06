@@ -1,3 +1,11 @@
+# Release Notes
+
+## v1.8.2 RC - Tandas grandes
+- Agrega procesamiento en segundo plano para evitar timeouts al procesar ZIPs/tandas pesadas.
+- Agrega endpoint `/job/{job_id}/status` para seguimiento.
+- La interfaz muestra progreso 0/N, 1/N, etc. hasta que el ZIP queda listo.
+- Mantiene límites separados para ZIP, imagen individual y tanda total.
+
 # Release notes - Lea Tools Resize & Rename Web
 
 ## v1.8.1.1 RC

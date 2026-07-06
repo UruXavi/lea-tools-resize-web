@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import shutil
@@ -25,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8"
+VERSION = "1.8.2"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -73,6 +74,30 @@ ALLOWED_UPLOAD_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS | {".zip"}
 BASE_DIR = Path(__file__).resolve().parent
 TMP_ROOT = Path(os.getenv("LEA_TOOLS_TMP", tempfile.gettempdir())) / "lea_tools_resize_web"
 TMP_ROOT.mkdir(parents=True, exist_ok=True)
+
+
+def job_status_path(job_dir: Path) -> Path:
+    return job_dir / "status.json"
+
+
+def write_job_status(job_dir: Path, status: dict) -> None:
+    """Write lightweight job status for frontend polling."""
+    job_dir.mkdir(parents=True, exist_ok=True)
+    payload = dict(status)
+    payload.setdefault("updated_at", datetime.now().strftime("%d/%m/%Y %H:%M:%S"))
+    tmp = job_dir / "status.tmp"
+    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(job_status_path(job_dir))
+
+
+def read_job_status(job_dir: Path) -> Optional[dict]:
+    path = job_status_path(job_dir)
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
 
 app = FastAPI(title=APP_NAME, version=VERSION)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -627,14 +652,24 @@ def copy_renamed_only(input_path: Path, output_path: Path) -> None:
         raise ProcessingError("No se pudo copiar el archivo renombrado.")
 
 
-def process_items(items: list[ImageItem], output_dir: Path, mode: str, config: ResizeConfig) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
+def process_items(
+    items: list[ImageItem],
+    output_dir: Path,
+    mode: str,
+    config: ResizeConfig,
+    progress_callback=None,
+) -> tuple[list[ImageItem], list[ImageItem], list[str]]:
     processed: list[ImageItem] = []
     review: list[ImageItem] = []
     errors: list[str] = []
 
     used_output_names: set[str] = set()
 
-    for item in items:
+    total_items = len(items)
+
+    for index, item in enumerate(items, start=1):
+        if progress_callback:
+            progress_callback(index, total_items, item.original_name)
         try:
             desired_name = item.output_name or f"{sanitize_output_base(filename_stem_from_original(item.original_name))}.jpg"
             # Avoid output collisions while preserving the desktop-like base name.
@@ -1193,9 +1228,91 @@ async def sample_package(request: Request):
     return FileResponse(path=sample_path, media_type="application/zip", filename="paquete_prueba_lea_tools.zip")
 
 
+
+def process_job_background(
+    job_dir: Path,
+    output_dir: Path,
+    items: list[ImageItem],
+    ignored: list[str],
+    mode: str,
+    config: ResizeConfig,
+) -> None:
+    """Run heavy ImageMagick work outside the upload request.
+
+    This avoids browser/proxy timeouts on big batches, especially in Render.
+    """
+    try:
+        def progress(index: int, total: int, filename: str) -> None:
+            write_job_status(job_dir, {
+                "ok": True,
+                "state": "running",
+                "message": f"Procesando {index}/{total}",
+                "current_file": filename,
+                "current": index,
+                "total": total,
+            })
+
+        write_job_status(job_dir, {
+            "ok": True,
+            "state": "running",
+            "message": "Procesando imágenes en servidor...",
+            "current": 0,
+            "total": len(items),
+        })
+
+        processed, review, errors = process_items(items, output_dir, mode, config, progress_callback=progress)
+        create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode, config)
+
+        review_preview = [
+            f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
+            for item in review
+        ]
+
+        write_job_status(job_dir, {
+            "ok": True,
+            "state": "done",
+            "message": "ZIP listo",
+            "job_id": job_dir.name,
+            "version": VERSION,
+            "mode": mode,
+            "mode_label": mode_label(mode),
+            "config_label": "Renombrado sin resize" if mode == "rename" else config_output_label(config),
+            "review_label": "No aplica" if mode == "rename" else config_review_label(config),
+            "processed": len(processed),
+            "review": len(review),
+            "ignored": len(ignored),
+            "errors": len(errors),
+            "processed_preview": processed_preview_lines(processed),
+            "review_preview": preview_lines(review_preview),
+            "ignored_preview": preview_lines(ignored),
+            "errors_preview": preview_lines(errors),
+            "downloads": {
+                "zip": f"/download/{job_dir.name}/zip",
+                "resumen": f"/download/{job_dir.name}/resumen",
+                "baja": f"/download/{job_dir.name}/baja",
+                "reporte": f"/download/{job_dir.name}/reporte",
+            },
+            "expires_minutes": JOB_TTL_MINUTES,
+            "server_limits": {
+                "max_files": MAX_FILES,
+                "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
+                "max_single_file_mb": MAX_SINGLE_FILE_MB,
+                "max_zip_file_mb": MAX_ZIP_FILE_MB,
+            },
+        })
+    except Exception as exc:  # noqa: BLE001
+        write_job_status(job_dir, {
+            "ok": False,
+            "state": "error",
+            "message": humanize_exception(exc),
+            "error": humanize_exception(exc),
+        })
+
+
 @app.post("/process")
 async def process(
     request: Request,
+    background_tasks: BackgroundTasks,
     files: List[UploadFile] = File(...),
     mode: str = Form("resize"),
     output_width: int = Form(OUTPUT_WIDTH),
@@ -1241,44 +1358,27 @@ async def process(
         if not items:
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
 
-        processed, review, errors = process_items(items, output_dir, mode, config)
-        create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode, config)
-
-        review_preview = [
-            f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
-            for item in review
-        ]
+        write_job_status(job_dir, {
+            "ok": True,
+            "state": "queued",
+            "message": "Tanda recibida. Preparando procesamiento...",
+            "job_id": job_id,
+            "version": VERSION,
+            "current": 0,
+            "total": len(items),
+        })
+        background_tasks.add_task(process_job_background, job_dir, output_dir, items, ignored, mode, config)
 
         return {
             "ok": True,
+            "queued": True,
             "job_id": job_id,
             "version": VERSION,
-            "mode": mode,
-            "mode_label": mode_label(mode),
-            "config_label": "Renombrado sin resize" if mode == "rename" else config_output_label(config),
-            "review_label": "No aplica" if mode == "rename" else config_review_label(config),
-            "sort_order": sort_order,
-            "processed": len(processed),
-            "review": len(review),
+            "message": "Tanda recibida. Procesando en segundo plano...",
+            "status_url": f"/job/{job_id}/status",
+            "total": len(items),
             "ignored": len(ignored),
-            "errors": len(errors),
-            "processed_preview": processed_preview_lines(processed),
-            "review_preview": preview_lines(review_preview),
-            "ignored_preview": preview_lines(ignored),
-            "errors_preview": preview_lines(errors),
-            "downloads": {
-                "zip": f"/download/{job_id}/zip",
-                "resumen": f"/download/{job_id}/resumen",
-                "baja": f"/download/{job_id}/baja",
-                "reporte": f"/download/{job_id}/reporte",
-            },
             "expires_minutes": JOB_TTL_MINUTES,
-            "server_limits": {
-                "max_files": MAX_FILES,
-                "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
-                "max_single_file_mb": MAX_SINGLE_FILE_MB,
-                "max_zip_file_mb": MAX_ZIP_FILE_MB,
-            },
         }
     except ProcessingError as exc:
         cleanup_job(job_dir)
@@ -1286,6 +1386,20 @@ async def process(
     except Exception as exc:  # noqa: BLE001
         cleanup_job(job_dir)
         return JSONResponse(status_code=500, content={"ok": False, "error": f"Error procesando imágenes: {humanize_exception(exc)}"})
+
+
+
+@app.get("/job/{job_id}/status")
+async def job_status(request: Request, job_id: str):
+    if not is_authorized(request):
+        return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado."})
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Trabajo no encontrado."})
+    job_dir = TMP_ROOT / job_id
+    status = read_job_status(job_dir)
+    if not status:
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Trabajo no encontrado o expirado."})
+    return status
 
 
 @app.get("/download/{job_id}/{kind}")
