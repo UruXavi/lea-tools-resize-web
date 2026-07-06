@@ -45,7 +45,9 @@
           <div><dt>Revisión</dt><dd>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</dd></div>
           <div><dt>Máximo imágenes</dt><dd>{{ max_files }}</dd></div>
           <div><dt>Máximo tanda</dt><dd>{{ max_mb }} MB</dd></div>
+          <div><dt>Máximo por archivo</dt><dd>{{ max_single_mb }} MB</dd></div>
           <div><dt>Vida temporales</dt><dd>{{ job_ttl_minutes }} minutos</dd></div>
+          <div><dt>Trabajos temporales activos</dt><dd>{{ temp_storage.active_jobs }} · {{ temp_storage.approx_mb }} MB aprox.</dd></div>
         </dl>
       </article>
 
@@ -66,6 +68,7 @@
         <p>Descargá un ZIP con imágenes de ejemplo para validar resize, rename por carpeta, archivo sin SKU y baja resolución.</p>
         <div class="about-actions">
           <a class="primary action-link" href="/sample-package">Descargar paquete de prueba</a>
+          <a class="ghost action-link" href="/manual">Manual rápido</a>
           <a class="ghost action-link" href="/">Abrir herramienta</a>
         </div>
       </article>

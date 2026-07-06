@@ -136,3 +136,14 @@ Contiene imágenes suficientes para validar:
 - archivo sin SKU.
 - imagen a revisar por baja resolución.
 - resize normal.
+
+
+## Límite individual de archivo
+
+Variable opcional:
+
+```env
+MAX_SINGLE_FILE_MB=75
+```
+
+Sirve para bloquear archivos individuales demasiado pesados antes de procesar la tanda.

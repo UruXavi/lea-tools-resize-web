@@ -32,7 +32,9 @@
           <details class="resources-menu">
             <summary class="ghost subtle">Recursos</summary>
             <div class="resources-panel">
+              <a href="/manual">Manual rápido</a>
               <a href="/about">Info técnica</a>
+              <a href="/health" target="_blank" rel="noopener">Health JSON</a>
               <a href="/sample-package">Paquete prueba</a>
             </div>
           </details>
@@ -238,6 +240,7 @@
       maxFiles: {{ max_files }},
       maxBytes: {{ max_mb }} * 1024 * 1024,
       maxMb: {{ max_mb }},
+      maxSingleMb: {{ max_single_mb if max_single_mb is defined else 75 }},
       outputWidth: {{ output_width }},
       outputHeight: {{ output_height }},
       minLongSide: {{ min_long }},

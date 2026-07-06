@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.7.1"
+VERSION = "1.8"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -35,6 +35,8 @@ JPEG_QUALITY = os.getenv("JPEG_QUALITY", "90")
 MAX_FILES = int(os.getenv("MAX_FILES", "500"))
 MAX_TOTAL_UPLOAD_MB = int(os.getenv("MAX_TOTAL_UPLOAD_MB", "512"))
 MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
+MAX_SINGLE_FILE_MB = int(os.getenv("MAX_SINGLE_FILE_MB", "75"))
+MAX_SINGLE_FILE_BYTES = MAX_SINGLE_FILE_MB * 1024 * 1024
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
 DEFAULT_ACCESS_PASSWORD = "Contenidos2026"
 ACCESS_PASSWORD_ENV_KEYS = ("ACCESS_PASSWORD", "LEA_TOOLS_PASSWORD", "APP_PASSWORD")
@@ -485,15 +487,24 @@ async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[s
 
         safe = safe_filename(upload.filename, fallback=f"upload-{len(items)+1}")
         temp_path = unique_path(input_dir, safe)
+        file_bytes = 0
         with temp_path.open("wb") as out:
             while True:
                 chunk = await upload.read(1024 * 1024)
                 if not chunk:
                     break
                 total_bytes += len(chunk)
+                file_bytes += len(chunk)
+                if file_bytes > MAX_SINGLE_FILE_BYTES:
+                    raise ProcessingError(f"El archivo {upload.filename} supera el máximo individual permitido: {MAX_SINGLE_FILE_MB} MB")
                 if total_bytes > MAX_TOTAL_UPLOAD_BYTES:
                     raise ProcessingError(f"La tanda supera el máximo permitido: {MAX_TOTAL_UPLOAD_MB} MB")
                 out.write(chunk)
+
+        if file_bytes == 0:
+            ignored.append(f"{upload.filename} | archivo vacío")
+            temp_path.unlink(missing_ok=True)
+            continue
 
         if temp_path.suffix.lower() == ".zip":
             items.extend(extract_zip(temp_path, input_dir, ignored))
@@ -949,6 +960,45 @@ def cleanup_stale_jobs() -> None:
         pass
 
 
+def temp_storage_stats() -> dict[str, int | str]:
+    """Return lightweight temporary storage stats for /health and /about."""
+    active_jobs = 0
+    total_bytes = 0
+    try:
+        if TMP_ROOT.exists():
+            for child in TMP_ROOT.iterdir():
+                if child.is_dir():
+                    active_jobs += 1
+                    for file_path in child.rglob("*"):
+                        if file_path.is_file():
+                            try:
+                                total_bytes += file_path.stat().st_size
+                            except OSError:
+                                continue
+    except Exception:
+        pass
+    return {
+        "tmp_root": str(TMP_ROOT),
+        "active_jobs": active_jobs,
+        "approx_bytes": total_bytes,
+        "approx_mb": round(total_bytes / (1024 * 1024), 2),
+    }
+
+
+def cleanup_all_jobs() -> int:
+    """Remove every temporary job. Authenticated admin helper for internal support."""
+    removed = 0
+    try:
+        if TMP_ROOT.exists():
+            for child in TMP_ROOT.iterdir():
+                if child.is_dir():
+                    cleanup_job(child)
+                    removed += 1
+    except Exception:
+        pass
+    return removed
+
+
 def preview_lines(lines: list[str], max_items: int = 12) -> list[str]:
     if len(lines) <= max_items:
         return lines
@@ -981,6 +1031,7 @@ async def index(request: Request):
             "min_short": MIN_SHORT_SIDE,
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
+            "max_single_mb": MAX_SINGLE_FILE_MB,
             "jpeg_quality": JPEG_QUALITY,
             "background_color": "#ffffff",
         },
@@ -1041,8 +1092,11 @@ async def health():
             "limits": {
                 "max_files": MAX_FILES,
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
+                "max_single_file_mb": MAX_SINGLE_FILE_MB,
                 "job_ttl_minutes": JOB_TTL_MINUTES,
+                "allowed_extensions": sorted(ALLOWED_UPLOAD_EXTENSIONS),
             },
+            "temp_storage": temp_storage_stats(),
             "cookie_secure": COOKIE_SECURE,
         }
     except Exception as exc:  # noqa: BLE001
@@ -1074,7 +1128,9 @@ async def about_page(request: Request):
             "imagemagick_command": im_command,
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
+            "max_single_mb": MAX_SINGLE_FILE_MB,
             "job_ttl_minutes": JOB_TTL_MINUTES,
+            "temp_storage": temp_storage_stats(),
             "password_source": ACCESS_PASSWORD_SOURCE,
             "password_from_environment": ACCESS_PASSWORD_SOURCE != "default",
             "cookie_secure": COOKIE_SECURE,
@@ -1085,6 +1141,34 @@ async def about_page(request: Request):
             "jpeg_quality": JPEG_QUALITY,
         },
     )
+
+
+@app.get("/manual", response_class=HTMLResponse)
+async def manual_page(request: Request):
+    if not is_authorized(request):
+        return auth_redirect()
+    return templates.TemplateResponse(
+        "manual.html",
+        {
+            "request": request,
+            "version": VERSION,
+            "output_width": OUTPUT_WIDTH,
+            "output_height": OUTPUT_HEIGHT,
+            "min_long": MIN_LONG_SIDE,
+            "min_short": MIN_SHORT_SIDE,
+            "max_files": MAX_FILES,
+            "max_mb": MAX_TOTAL_UPLOAD_MB,
+            "max_single_mb": MAX_SINGLE_FILE_MB,
+        },
+    )
+
+
+@app.post("/admin/cleanup")
+async def admin_cleanup(request: Request):
+    if not is_authorized(request):
+        return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado."})
+    removed = cleanup_all_jobs()
+    return {"ok": True, "removed_jobs": removed, "temp_storage": temp_storage_stats()}
 
 
 @app.get("/sample-package")
@@ -1178,6 +1262,11 @@ async def process(
                 "reporte": f"/download/{job_id}/reporte",
             },
             "expires_minutes": JOB_TTL_MINUTES,
+            "server_limits": {
+                "max_files": MAX_FILES,
+                "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
+                "max_single_file_mb": MAX_SINGLE_FILE_MB,
+            },
         }
     except ProcessingError as exc:
         cleanup_job(job_dir)

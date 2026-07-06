@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.7.1 RC
+# Lea Tools - Resize & Rename Web v1.8 RC
 
 Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
@@ -14,12 +14,15 @@ Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Ingle
 - Login por contraseña configurable con variable de entorno.
 - Deploy con Docker + ImageMagick.
 
-## Release Candidate v1.7.1
+## Release Candidate v1.8
 
 Esta versión suma elementos para cierre y entrega a Sistemas:
 
 - Página `/about` con información técnica del servicio.
+- Página `/manual` con manual rápido para usuarios.
 - Descarga `/sample-package` con paquete de prueba.
+- Endpoint autenticado `POST /admin/cleanup` para limpiar temporales si Sistemas lo necesita.
+- Health check con estado de temporales y límites.
 - Checklist QA en `docs/QA_CHECKLIST.md`.
 - Release notes en `docs/RELEASE_NOTES.md`.
 - Documentación de deploy interno en `docs/DEPLOY_SISTEMAS.md`.
@@ -35,6 +38,7 @@ COOKIE_SECURE=true
 COOKIE_SAMESITE=lax
 MAX_FILES=500
 MAX_TOTAL_UPLOAD_MB=512
+MAX_SINGLE_FILE_MB=75
 JOB_TTL_MINUTES=90
 ```
 
@@ -67,5 +71,7 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 - `/login` acceso.
 - `/health` estado del servicio.
 - `/about` información técnica.
+- `/manual` manual rápido de usuario.
 - `/sample-package` descarga ZIP de prueba.
+- `POST /admin/cleanup` limpieza manual de temporales, requiere sesión.
 

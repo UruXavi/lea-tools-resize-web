@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual rápido - Lea Tools</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="app-shell about-shell manual-shell">
+    <header class="app-header card about-header">
+      <div class="brand-block">
+        <div class="logo">LT</div>
+        <div>
+          <p class="eyebrow">Lea Tools</p>
+          <h1>Manual rápido <span>v{{ version }} RC</span></h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="ghost subtle action-link" href="/">Volver</a>
+        <a class="ghost subtle action-link" href="/about">Info técnica</a>
+        <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
+      </div>
+    </header>
+
+    <section class="about-grid manual-grid">
+      <article class="card about-card">
+        <p class="eyebrow">Flujo recomendado</p>
+        <h2>Uso diario</h2>
+        <ol class="manual-steps">
+          <li><strong>Cargar:</strong> subí imágenes, carpeta o ZIP.</li>
+          <li><strong>Elegir acción:</strong> Resize, Solo renombrar o Renombrar + Resize.</li>
+          <li><strong>Validar:</strong> revisá avisos antes de procesar.</li>
+          <li><strong>Procesar:</strong> generá ZIP y reportes.</li>
+          <li><strong>Descargar:</strong> bajá ZIP, Reporte.xlsx o Resumen.txt.</li>
+        </ol>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Modos</p>
+        <h2>Qué hace cada opción</h2>
+        <dl class="tech-list">
+          <div><dt>Resize</dt><dd>Convierte a JPG {{ output_width }}×{{ output_height }}, centra y aplica fondo.</dd></div>
+          <div><dt>Solo renombrar</dt><dd>Copia las imágenes como P######-n sin cambiar tamaño ni calidad.</dd></div>
+          <div><dt>Renombrar + Resize</dt><dd>Genera P######-n y además aplica resize JPG.</dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Rename</p>
+        <h2>Cómo debe venir el SKU</h2>
+        <div class="code-sample">
+          <strong>Por carpeta</strong>
+          <code>123456/foto-frente.jpg → P123456-1.jpg</code>
+          <code>123456/foto-lateral.jpg → P123456-2.jpg</code>
+        </div>
+        <div class="code-sample">
+          <strong>Por archivo</strong>
+          <code>123456 foto frente.jpg → P123456-1.jpg</code>
+        </div>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Reportes</p>
+        <h2>Qué revisar al final</h2>
+        <dl class="tech-list">
+          <div><dt>Reporte.xlsx</dt><dd>Detalle filtrable: procesadas, a revisar, ignoradas y errores.</dd></div>
+          <div><dt>Resumen.txt</dt><dd>Resumen liviano para leer rápido o enviar.</dd></div>
+          <div><dt>BajaResolucion.txt</dt><dd>Imágenes que no cumplen {{ min_long }}/{{ min_short }}.</dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Límites</p>
+        <h2>Para evitar problemas</h2>
+        <dl class="tech-list">
+          <div><dt>Máximo tanda</dt><dd>{{ max_files }} imágenes / {{ max_mb }} MB.</dd></div>
+          <div><dt>Máximo archivo</dt><dd>{{ max_single_mb }} MB por archivo.</dd></div>
+          <div><dt>ZIP</dt><dd>Recomendado para renombrar por carpeta.</dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">QA</p>
+        <h2>Prueba rápida</h2>
+        <p>Usá el paquete de prueba para validar la herramienta después de cada deploy.</p>
+        <div class="about-actions">
+          <a class="primary action-link" href="/sample-package">Descargar paquete de prueba</a>
+          <a class="ghost action-link" href="/">Abrir herramienta</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

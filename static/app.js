@@ -59,7 +59,7 @@ let customPresetForced = false;
 let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
-const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
 const ADVANCED_CONFIG_KEY = 'leaToolsResizeAdvancedConfig';
 
 function loadHistory() {
@@ -641,6 +641,11 @@ function selectionLimitIssues(totalBytes) {
   if (totalBytes > LEA_CONFIG.maxBytes) {
     issues.push(`supera el máximo de ${LEA_CONFIG.maxMb} MB por tanda`);
   }
+  const maxSingleBytes = Number(LEA_CONFIG.maxSingleMb || 75) * 1024 * 1024;
+  const oversizeCount = selectedFiles.filter(file => file.size > maxSingleBytes).length;
+  if (oversizeCount > 0) {
+    issues.push(`${oversizeCount} archivo(s) superan ${LEA_CONFIG.maxSingleMb || 75} MB individual`);
+  }
   return issues;
 }
 
@@ -697,7 +702,7 @@ function renderAll() {
   previewSummary.textContent = `${preview.rows.length} resultado(s)`;
   if (readyCard) {
     readyCard.innerHTML = selectedFiles.length === 0
-      ? 'Cargá archivos para ver el resumen de la tanda.'
+      ? `Cargá archivos para ver el resumen. Límite: ${LEA_CONFIG.maxFiles} imágenes / ${LEA_CONFIG.maxMb} MB.`
       : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</em>`;
   }
 
