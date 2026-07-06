@@ -241,6 +241,7 @@
       maxBytes: {{ max_mb }} * 1024 * 1024,
       maxMb: {{ max_mb }},
       maxSingleMb: {{ max_single_mb if max_single_mb is defined else 75 }},
+      maxZipMb: {{ max_zip_mb if max_zip_mb is defined else max_mb }},
       outputWidth: {{ output_width }},
       outputHeight: {{ output_height }},
       minLongSide: {{ min_long }},

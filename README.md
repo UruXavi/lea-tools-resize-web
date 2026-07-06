@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.8 RC
+# Lea Tools - Resize & Rename Web v1.8.1.1 RC
 
 Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
@@ -14,7 +14,7 @@ Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Ingle
 - Login por contraseña configurable con variable de entorno.
 - Deploy con Docker + ImageMagick.
 
-## Release Candidate v1.8
+## Release Candidate v1.8.1.1
 
 Esta versión suma elementos para cierre y entrega a Sistemas:
 

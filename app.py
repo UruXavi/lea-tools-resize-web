@@ -37,6 +37,8 @@ MAX_TOTAL_UPLOAD_MB = int(os.getenv("MAX_TOTAL_UPLOAD_MB", "512"))
 MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
 MAX_SINGLE_FILE_MB = int(os.getenv("MAX_SINGLE_FILE_MB", "75"))
 MAX_SINGLE_FILE_BYTES = MAX_SINGLE_FILE_MB * 1024 * 1024
+MAX_ZIP_FILE_MB = int(os.getenv("MAX_ZIP_FILE_MB", "512"))
+MAX_ZIP_FILE_BYTES = MAX_ZIP_FILE_MB * 1024 * 1024
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
 DEFAULT_ACCESS_PASSWORD = "Contenidos2026"
 ACCESS_PASSWORD_ENV_KEYS = ("ACCESS_PASSWORD", "LEA_TOOLS_PASSWORD", "APP_PASSWORD")
@@ -495,10 +497,15 @@ async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[s
                     break
                 total_bytes += len(chunk)
                 file_bytes += len(chunk)
-                if file_bytes > MAX_SINGLE_FILE_BYTES:
-                    raise ProcessingError(f"El archivo {upload.filename} supera el máximo individual permitido: {MAX_SINGLE_FILE_MB} MB")
+                upload_suffix = Path(upload.filename).suffix.lower()
+                individual_limit_bytes = MAX_ZIP_FILE_BYTES if upload_suffix == ".zip" else MAX_SINGLE_FILE_BYTES
+                individual_limit_mb = MAX_ZIP_FILE_MB if upload_suffix == ".zip" else MAX_SINGLE_FILE_MB
+                if file_bytes > individual_limit_bytes:
+                    if upload_suffix == ".zip":
+                        raise ProcessingError(f"El ZIP {upload.filename} pesa más de {individual_limit_mb} MB. Bajá el peso del ZIP o dividí la tanda en partes.")
+                    raise ProcessingError(f"La imagen {upload.filename} pesa más de {individual_limit_mb} MB. Bajá el peso de esa imagen o retirala de la tanda.")
                 if total_bytes > MAX_TOTAL_UPLOAD_BYTES:
-                    raise ProcessingError(f"La tanda supera el máximo permitido: {MAX_TOTAL_UPLOAD_MB} MB")
+                    raise ProcessingError(f"La tanda pesa más de {MAX_TOTAL_UPLOAD_MB} MB. Dividila en tandas más chicas.")
                 out.write(chunk)
 
         if file_bytes == 0:
@@ -1032,6 +1039,7 @@ async def index(request: Request):
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
             "max_single_mb": MAX_SINGLE_FILE_MB,
+            "max_zip_mb": MAX_ZIP_FILE_MB,
             "jpeg_quality": JPEG_QUALITY,
             "background_color": "#ffffff",
         },
@@ -1093,6 +1101,7 @@ async def health():
                 "max_files": MAX_FILES,
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
                 "max_single_file_mb": MAX_SINGLE_FILE_MB,
+                "max_zip_file_mb": MAX_ZIP_FILE_MB,
                 "job_ttl_minutes": JOB_TTL_MINUTES,
                 "allowed_extensions": sorted(ALLOWED_UPLOAD_EXTENSIONS),
             },
@@ -1129,6 +1138,7 @@ async def about_page(request: Request):
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
             "max_single_mb": MAX_SINGLE_FILE_MB,
+            "max_zip_mb": MAX_ZIP_FILE_MB,
             "job_ttl_minutes": JOB_TTL_MINUTES,
             "temp_storage": temp_storage_stats(),
             "password_source": ACCESS_PASSWORD_SOURCE,
@@ -1159,6 +1169,7 @@ async def manual_page(request: Request):
             "max_files": MAX_FILES,
             "max_mb": MAX_TOTAL_UPLOAD_MB,
             "max_single_mb": MAX_SINGLE_FILE_MB,
+            "max_zip_mb": MAX_ZIP_FILE_MB,
         },
     )
 
@@ -1266,6 +1277,7 @@ async def process(
                 "max_files": MAX_FILES,
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
                 "max_single_file_mb": MAX_SINGLE_FILE_MB,
+                "max_zip_file_mb": MAX_ZIP_FILE_MB,
             },
         }
     except ProcessingError as exc:

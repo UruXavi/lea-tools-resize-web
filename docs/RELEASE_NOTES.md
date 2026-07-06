@@ -1,13 +1,13 @@
 # Release notes - Lea Tools Resize & Rename Web
 
-## v1.8 RC
+## v1.8.1.1 RC
 
 - Limpieza visual del header superior.
 - Botones técnicos agrupados en menú Recursos.
 - Versión separada en badge para que no se mezcle con el título.
 - Pasos en una segunda línea para mantener orden sin saturar.
 
-## v1.8 RC
+## v1.8.1.1 RC
 
 Versión candidata para entrega a Sistemas.
 
@@ -45,3 +45,10 @@ Versión candidata para entrega a Sistemas.
 ## v0.8 - v0.9
 
 - Reporte.xlsx, ayuda interna, opciones avanzadas y miniaturas.
+
+## v1.8.1 RC
+
+- Corrige la validación de tandas grandes en ZIP: el límite de ZIP ahora se controla con `MAX_ZIP_FILE_MB`.
+- Mantiene `MAX_SINGLE_FILE_MB` para imágenes sueltas.
+- Mejora el mensaje visible cuando una tanda pesada no puede procesarse.
+- Recomendación para Render gratis: si una tanda falla por peso/tiempo, dividir en tandas más chicas.

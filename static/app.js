@@ -59,7 +59,7 @@ let customPresetForced = false;
 let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
-const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, maxZipMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
 const ADVANCED_CONFIG_KEY = 'leaToolsResizeAdvancedConfig';
 
 function loadHistory() {
@@ -642,9 +642,14 @@ function selectionLimitIssues(totalBytes) {
     issues.push(`supera el máximo de ${LEA_CONFIG.maxMb} MB por tanda`);
   }
   const maxSingleBytes = Number(LEA_CONFIG.maxSingleMb || 75) * 1024 * 1024;
-  const oversizeCount = selectedFiles.filter(file => file.size > maxSingleBytes).length;
-  if (oversizeCount > 0) {
-    issues.push(`${oversizeCount} archivo(s) superan ${LEA_CONFIG.maxSingleMb || 75} MB individual`);
+  const maxZipBytes = Number(LEA_CONFIG.maxZipMb || LEA_CONFIG.maxMb || 512) * 1024 * 1024;
+  const oversizeImages = selectedFiles.filter(file => !file.name.toLowerCase().endsWith('.zip') && file.size > maxSingleBytes).length;
+  const oversizeZips = selectedFiles.filter(file => file.name.toLowerCase().endsWith('.zip') && file.size > maxZipBytes).length;
+  if (oversizeImages > 0) {
+    issues.push(`${oversizeImages} imagen(es) superan ${LEA_CONFIG.maxSingleMb || 75} MB individual`);
+  }
+  if (oversizeZips > 0) {
+    issues.push(`${oversizeZips} ZIP(s) superan ${LEA_CONFIG.maxZipMb || LEA_CONFIG.maxMb || 512} MB individual`);
   }
   return issues;
 }
@@ -1068,9 +1073,19 @@ processButton.addEventListener('click', async () => {
 
   try {
     const response = await fetch('/process', { method: 'POST', body: data });
-    const result = await response.json().catch(() => null);
+    const rawText = await response.text();
+    let result = null;
+    try {
+      result = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      result = null;
+    }
     if (!response.ok || !result || result.ok === false) {
-      throw new Error((result && result.error) || 'No se pudo procesar la tanda.');
+      const serverMessage = result && result.error ? result.error : rawText;
+      if (serverMessage && serverMessage.trim()) {
+        throw new Error(serverMessage.trim().slice(0, 600));
+      }
+      throw new Error('No se pudo procesar la tanda. Si la tanda pesa mucho, probá subirla como ZIP o dividirla en partes más chicas.');
     }
 
     renderResult(result);
