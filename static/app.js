@@ -1043,7 +1043,8 @@ async function pollJobStatus(statusUrl) {
       status = null;
     }
     if (!response.ok || !status) {
-      throw new Error((status && status.error) || rawText || 'No se pudo consultar el estado del proceso.');
+      const baseMessage = (status && status.error) || rawText || 'No se pudo consultar el estado del proceso.';
+      throw new Error(`${baseMessage} Si la tanda era grande, el servidor pudo reiniciarse por memoria. Probá dividir el ZIP en tandas más chicas o usar el servidor interno.`);
     }
 
     if (status.state === 'done') {
@@ -1159,7 +1160,9 @@ processButton.addEventListener('click', async () => {
     statusBox.className = 'status error';
     statusBox.textContent = error.message;
     resultBox.className = 'result-box muted';
-    resultBox.textContent = 'No se pudo procesar la tanda.';
+    const totalMb = total / (1024 * 1024);
+    const extra = totalMb > 150 ? ' Para tandas grandes en Render Free, dividí el ZIP en 2 o 3 partes o probá en servidor interno.' : '';
+    resultBox.textContent = `No se pudo procesar la tanda.${extra}`;
     setState('error', 'Error', error.message);
     setStep('process');
   } finally {

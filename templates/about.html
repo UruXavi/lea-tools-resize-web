@@ -45,9 +45,13 @@
           <div><dt>Revisión</dt><dd>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</dd></div>
           <div><dt>Máximo imágenes</dt><dd>{{ max_files }}</dd></div>
           <div><dt>Máximo tanda</dt><dd>{{ max_mb }} MB</dd></div>
-          <div><dt>Máximo por archivo</dt><dd>{{ max_single_mb }} MB</dd></div>
+          <div><dt>Máximo por imagen</dt><dd>{{ max_single_mb }} MB</dd></div>
+          <div><dt>Máximo ZIP</dt><dd>{{ max_zip_mb }} MB</dd></div>
           <div><dt>Vida temporales</dt><dd>{{ job_ttl_minutes }} minutos</dd></div>
           <div><dt>Trabajos temporales activos</dt><dd>{{ temp_storage.active_jobs }} · {{ temp_storage.approx_mb }} MB aprox.</dd></div>
+          <div><dt>IM memoria/mapa</dt><dd>{{ magick_memory_limit_mb }} MB / {{ magick_map_limit_mb }} MB</dd></div>
+          <div><dt>IM disco/hilos</dt><dd>{{ magick_disk_limit_mb }} MB / {{ magick_thread_limit }} hilo(s)</dd></div>
+          <div><dt>Compresión ZIP</dt><dd>{{ zip_compression_level }}</dd></div>
         </dl>
       </article>
 

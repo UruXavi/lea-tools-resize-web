@@ -14,5 +14,19 @@ services:
         value: "500"
       - key: MAX_TOTAL_UPLOAD_MB
         value: "512"
+      - key: MAX_SINGLE_FILE_MB
+        value: "75"
+      - key: MAX_ZIP_FILE_MB
+        value: "512"
+      - key: MAGICK_MEMORY_LIMIT_MB
+        value: "96"
+      - key: MAGICK_MAP_LIMIT_MB
+        value: "192"
+      - key: MAGICK_DISK_LIMIT_MB
+        value: "1536"
+      - key: MAGICK_THREAD_LIMIT
+        value: "1"
+      - key: ZIP_COMPRESSION_LEVEL
+        value: "0"
       - key: JOB_TTL_MINUTES
         value: "90"

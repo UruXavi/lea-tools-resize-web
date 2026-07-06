@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8.3"
+VERSION = "1.8.4"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -40,6 +40,13 @@ MAX_SINGLE_FILE_MB = int(os.getenv("MAX_SINGLE_FILE_MB", "75"))
 MAX_SINGLE_FILE_BYTES = MAX_SINGLE_FILE_MB * 1024 * 1024
 MAX_ZIP_FILE_MB = int(os.getenv("MAX_ZIP_FILE_MB", "512"))
 MAX_ZIP_FILE_BYTES = MAX_ZIP_FILE_MB * 1024 * 1024
+# Render Free tiene 512 MB de RAM. Estos límites fuerzan a ImageMagick
+# a usar menos memoria y pixel cache en disco cuando procesa imágenes grandes.
+MAGICK_MEMORY_LIMIT_MB = int(os.getenv("MAGICK_MEMORY_LIMIT_MB", "96"))
+MAGICK_MAP_LIMIT_MB = int(os.getenv("MAGICK_MAP_LIMIT_MB", "192"))
+MAGICK_DISK_LIMIT_MB = int(os.getenv("MAGICK_DISK_LIMIT_MB", "1536"))
+MAGICK_THREAD_LIMIT = int(os.getenv("MAGICK_THREAD_LIMIT", "1"))
+ZIP_COMPRESSION_LEVEL = int(os.getenv("ZIP_COMPRESSION_LEVEL", "0"))
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
 DEFAULT_ACCESS_PASSWORD = "Contenidos2026"
 ACCESS_PASSWORD_ENV_KEYS = ("ACCESS_PASSWORD", "LEA_TOOLS_PASSWORD", "APP_PASSWORD")
@@ -339,6 +346,30 @@ def get_identify_command() -> tuple[str, list[str], dict[str, str]]:
     raise ProcessingError("No se encontró identify/ImageMagick para leer dimensiones.")
 
 
+def magick_resource_args() -> list[str]:
+    """Limit ImageMagick RAM usage for Render/internal low-memory servers.
+
+    Without this, one very large product image can make the Render Free instance
+    exceed 512 MB and restart. The disk limit lets ImageMagick spill pixel cache
+    to temp storage instead of keeping everything in RAM.
+    """
+    return [
+        "-limit", "memory", f"{MAGICK_MEMORY_LIMIT_MB}MiB",
+        "-limit", "map", f"{MAGICK_MAP_LIMIT_MB}MiB",
+        "-limit", "disk", f"{MAGICK_DISK_LIMIT_MB}MiB",
+        "-limit", "thread", str(MAGICK_THREAD_LIMIT),
+    ]
+
+
+def jpeg_decode_hint_args(input_path: Path, config: ResizeConfig) -> list[str]:
+    """Ask JPEG decoder to avoid loading huge originals at full size when possible."""
+    if input_path.suffix.lower() not in {".jpg", ".jpeg"}:
+        return []
+    hint_w = min(max(config.output_width * 2, config.output_width), 6000)
+    hint_h = min(max(config.output_height * 2, config.output_height), 6000)
+    return ["-define", f"jpeg:size={hint_w}x{hint_h}"]
+
+
 def is_allowed_upload(filename: str) -> bool:
     return Path(filename).suffix.lower() in ALLOWED_UPLOAD_EXTENSIONS
 
@@ -400,7 +431,7 @@ def get_dimensions(path: Path) -> tuple[int, int, str]:
     source, command_base, im_env = get_identify_command()
     # %[width] / %[height] can return more than one line for multi-frame images.
     # We pick the largest area, matching the v2.9.5 fix that avoids thumbnails/previews.
-    command = command_base + ["-quiet", "-ping", "-format", "%[width] %[height]\n", str(path)]
+    command = command_base + magick_resource_args() + ["-quiet", "-ping", "-format", "%[width] %[height]\n", str(path)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=45, env=im_env)
     text = (result.stdout or "").strip()
     dims = parse_dimensions_from_text(text)
@@ -408,7 +439,7 @@ def get_dimensions(path: Path) -> tuple[int, int, str]:
         return dims[0], dims[1], source
 
     # Fallback: normal identify output with geometry 1200x900.
-    command = command_base + ["-quiet", "-ping", str(path)]
+    command = command_base + magick_resource_args() + ["-quiet", "-ping", str(path)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=45, env=im_env)
     text = (result.stdout or "").strip()
     best: Optional[tuple[int, int]] = None
@@ -439,6 +470,8 @@ def resize_with_imagemagick(input_path: Path, output_path: Path, config: ResizeC
     mode, command, im_env = get_imagemagick_command()
     args = [
         command,
+        *magick_resource_args(),
+        *jpeg_decode_hint_args(input_path, config),
         str(input_path),
         "-auto-orient",
         "-strip",
@@ -745,6 +778,13 @@ def process_items(
         except Exception as exc:  # noqa: BLE001 - logged in user-facing report.
             item.error = humanize_exception(exc)
             errors.append(f"{item.original_name} | {item.error}")
+        finally:
+            # Free temp disk as the job advances. This matters for large ZIPs.
+            # The report keeps names/dimensions in memory, not the original bytes.
+            try:
+                item.path.unlink(missing_ok=True)
+            except Exception:
+                pass
 
     return processed, review, errors
 
@@ -1010,7 +1050,11 @@ def create_result_zip(
     create_excel_report(report_dir / "Reporte.xlsx", processed, review, ignored, errors, mode, timestamp, config)
 
     zip_path = job_dir / "Lea Tools Resultado.zip"
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    compression = zipfile.ZIP_STORED if ZIP_COMPRESSION_LEVEL <= 0 else zipfile.ZIP_DEFLATED
+    zip_kwargs = {"compression": compression}
+    if compression == zipfile.ZIP_DEFLATED:
+        zip_kwargs["compresslevel"] = max(1, min(9, ZIP_COMPRESSION_LEVEL))
+    with zipfile.ZipFile(zip_path, "w", **zip_kwargs) as zf:
         folder_name = output_zip_folder(mode)
         for file_path in sorted(output_dir.iterdir()):
             if file_path.is_file():
@@ -1181,6 +1225,11 @@ async def health():
                 "max_single_file_mb": MAX_SINGLE_FILE_MB,
                 "max_zip_file_mb": MAX_ZIP_FILE_MB,
                 "job_ttl_minutes": JOB_TTL_MINUTES,
+                "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
+                "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
+                "magick_disk_limit_mb": MAGICK_DISK_LIMIT_MB,
+                "magick_thread_limit": MAGICK_THREAD_LIMIT,
+                "zip_compression_level": ZIP_COMPRESSION_LEVEL,
                 "allowed_extensions": sorted(ALLOWED_UPLOAD_EXTENSIONS),
             },
             "temp_storage": temp_storage_stats(),
@@ -1218,6 +1267,11 @@ async def about_page(request: Request):
             "max_single_mb": MAX_SINGLE_FILE_MB,
             "max_zip_mb": MAX_ZIP_FILE_MB,
             "job_ttl_minutes": JOB_TTL_MINUTES,
+            "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
+            "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
+            "magick_disk_limit_mb": MAGICK_DISK_LIMIT_MB,
+            "magick_thread_limit": MAGICK_THREAD_LIMIT,
+            "zip_compression_level": ZIP_COMPRESSION_LEVEL,
             "temp_storage": temp_storage_stats(),
             "password_source": ACCESS_PASSWORD_SOURCE,
             "password_from_environment": ACCESS_PASSWORD_SOURCE != "default",
@@ -1341,6 +1395,10 @@ def process_job_background(
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
                 "max_single_file_mb": MAX_SINGLE_FILE_MB,
                 "max_zip_file_mb": MAX_ZIP_FILE_MB,
+                "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
+                "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
+                "magick_disk_limit_mb": MAGICK_DISK_LIMIT_MB,
+                "magick_thread_limit": MAGICK_THREAD_LIMIT,
             },
         })
     except Exception as exc:  # noqa: BLE001

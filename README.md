@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.8.3.1.1 RC
+# Lea Tools - Resize & Rename Web v1.8.4 RC
 
 Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
@@ -14,7 +14,7 @@ Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Ingle
 - Login por contraseña configurable con variable de entorno.
 - Deploy con Docker + ImageMagick.
 
-## Release Candidate v1.8.3.1.1
+## Release Candidate v1.8.4
 
 Esta versión suma elementos para cierre y entrega a Sistemas:
 
@@ -39,6 +39,12 @@ COOKIE_SAMESITE=lax
 MAX_FILES=500
 MAX_TOTAL_UPLOAD_MB=512
 MAX_SINGLE_FILE_MB=75
+MAX_ZIP_FILE_MB=512
+MAGICK_MEMORY_LIMIT_MB=96
+MAGICK_MAP_LIMIT_MB=192
+MAGICK_DISK_LIMIT_MB=1536
+MAGICK_THREAD_LIMIT=1
+ZIP_COMPRESSION_LEVEL=0
 JOB_TTL_MINUTES=90
 ```
 
@@ -77,7 +83,7 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 
 
 
-## v1.8.3 - Tandas grandes
+## v1.8.4 - Tandas grandes
 
 Esta versión procesa las tandas en segundo plano: primero recibe el ZIP/imágenes, devuelve un `job_id` y la interfaz consulta `/job/{job_id}/status` hasta que el ZIP final queda listo. Esto evita cortes por timeout del navegador/proxy en tandas grandes, por ejemplo ZIPs de 200+ MB.
 
@@ -88,3 +94,8 @@ MAX_TOTAL_UPLOAD_MB=512
 MAX_SINGLE_FILE_MB=75
 MAX_ZIP_FILE_MB=512
 ```
+
+
+## v1.8.4 - Modo bajo consumo para tandas grandes
+
+Esta versión está pensada para evitar reinicios por memoria en Render Free. Limita el uso de RAM de ImageMagick, usa disco como pixel cache, fuerza un solo hilo y evita recomprimir el ZIP final por defecto. Si aun así Render reinicia la instancia con tandas muy pesadas, dividir el ZIP en 2 o 3 partes sigue siendo el camino más seguro hasta moverlo al servidor interno.

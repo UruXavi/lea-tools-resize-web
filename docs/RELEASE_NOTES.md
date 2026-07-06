@@ -1,6 +1,15 @@
+# Release notes
+
+## v1.8.4 RC - Modo bajo consumo para tandas grandes
+- Agrega límites de recursos para ImageMagick: memoria, map, disco e hilos.
+- Optimiza lectura JPEG con `jpeg:size` para evitar cargar originales enormes a tamaño completo.
+- Elimina archivos originales temporales a medida que avanza el procesamiento.
+- Permite ZIP sin recomprimir (`ZIP_COMPRESSION_LEVEL=0`) para reducir CPU/RAM.
+- Mejora mensajes cuando Render reinicia la instancia por memoria.
+
 # Release Notes
 
-## v1.8.3 RC - Tandas grandes
+## v1.8.4 RC - Tandas grandes
 - Agrega procesamiento en segundo plano para evitar timeouts al procesar ZIPs/tandas pesadas.
 - Agrega endpoint `/job/{job_id}/status` para seguimiento.
 - La interfaz muestra progreso 0/N, 1/N, etc. hasta que el ZIP queda listo.
@@ -61,7 +70,7 @@ Versión candidata para entrega a Sistemas.
 - Mejora el mensaje visible cuando una tanda pesada no puede procesarse.
 - Recomendación para Render gratis: si una tanda falla por peso/tiempo, dividir en tandas más chicas.
 
-## v1.8.3 RC
+## v1.8.4 RC
 
 - Corrige procesamiento de ZIPs que contienen una carpeta raíz.
 - Los placeholders de carpeta dentro del ZIP ya no se muestran como ignorados.

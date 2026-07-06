@@ -147,3 +147,21 @@ MAX_SINGLE_FILE_MB=75
 ```
 
 Sirve para bloquear archivos individuales demasiado pesados antes de procesar la tanda.
+
+
+## Variables recomendadas para tandas grandes
+
+Para servidores chicos o Render Free, configurar:
+
+```env
+MAX_TOTAL_UPLOAD_MB=512
+MAX_ZIP_FILE_MB=512
+MAX_SINGLE_FILE_MB=75
+MAGICK_MEMORY_LIMIT_MB=96
+MAGICK_MAP_LIMIT_MB=192
+MAGICK_DISK_LIMIT_MB=1536
+MAGICK_THREAD_LIMIT=1
+ZIP_COMPRESSION_LEVEL=0
+```
+
+Si el servidor interno tiene más RAM, Sistemas puede subir estos valores gradualmente.
