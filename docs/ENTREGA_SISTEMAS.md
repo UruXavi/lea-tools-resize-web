@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.8.2.1.1 RC — Entrega a Sistemas
+# Lea Tools - Resize & Rename Web v1.8.3.1.1 RC — Entrega a Sistemas
 
 ## Resumen
 

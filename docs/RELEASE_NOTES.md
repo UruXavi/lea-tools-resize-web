@@ -1,6 +1,6 @@
 # Release Notes
 
-## v1.8.2 RC - Tandas grandes
+## v1.8.3 RC - Tandas grandes
 - Agrega procesamiento en segundo plano para evitar timeouts al procesar ZIPs/tandas pesadas.
 - Agrega endpoint `/job/{job_id}/status` para seguimiento.
 - La interfaz muestra progreso 0/N, 1/N, etc. hasta que el ZIP queda listo.
@@ -60,3 +60,10 @@ Versión candidata para entrega a Sistemas.
 - Mantiene `MAX_SINGLE_FILE_MB` para imágenes sueltas.
 - Mejora el mensaje visible cuando una tanda pesada no puede procesarse.
 - Recomendación para Render gratis: si una tanda falla por peso/tiempo, dividir en tandas más chicas.
+
+## v1.8.3 RC
+
+- Corrige procesamiento de ZIPs que contienen una carpeta raíz.
+- Los placeholders de carpeta dentro del ZIP ya no se muestran como ignorados.
+- Se ignoran silenciosamente archivos auxiliares de macOS/Windows (`__MACOSX`, `.DS_Store`, `Thumbs.db`, `desktop.ini`).
+- Mantiene el procesamiento en segundo plano agregado en v1.8.2.

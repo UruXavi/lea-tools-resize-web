@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8.2"
+VERSION = "1.8.3"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -476,25 +476,68 @@ def zip_is_safe_member(member_name: str) -> bool:
     return True
 
 
+def is_zip_noise_or_folder_placeholder(member_name: str, file_size: int) -> bool:
+    """Return True for ZIP entries that should not count as ignored files.
+
+    Some ZIP tools include directory placeholders without a trailing slash,
+    and macOS/Windows often add helper files. In v1.8.2 those placeholders
+    could appear as "ignored" and confuse the user, especially when the
+    ZIP had one top-level folder.
+    """
+    normalized = member_name.replace("\\", "/").strip()
+    if not normalized:
+        return True
+
+    parts = [part for part in normalized.split("/") if part]
+    last = parts[-1] if parts else normalized
+    lower_parts = [part.lower() for part in parts]
+    lower_last = last.lower()
+
+    if normalized.endswith("/"):
+        return True
+    if file_size == 0 and not Path(last).suffix:
+        return True
+    if "__macosx" in lower_parts:
+        return True
+    if lower_last in {".ds_store", "thumbs.db", "desktop.ini"}:
+        return True
+    if lower_last.startswith("._"):
+        return True
+    return False
+
+
 def extract_zip(zip_path: Path, dest_dir: Path, ignored: list[str]) -> list[ImageItem]:
     items: list[ImageItem] = []
     try:
         with zipfile.ZipFile(zip_path) as zf:
             for info in zf.infolist():
-                if info.is_dir():
+                normalized_name = info.filename.replace("\\", "/").strip()
+
+                # ZIP folder placeholders and system helper files are skipped silently.
+                # They are not user images and should not appear as "ignored".
+                if info.is_dir() or is_zip_noise_or_folder_placeholder(normalized_name, info.file_size):
                     continue
-                normalized_name = info.filename.replace("\\", "/")
+
                 if not zip_is_safe_member(normalized_name):
                     ignored.append(f"{normalized_name} | ruta insegura dentro del ZIP")
                     continue
-                if not is_image_file(Path(normalized_name)):
+
+                suffix = Path(normalized_name).suffix.lower()
+                if suffix not in ALLOWED_IMAGE_EXTENSIONS:
                     ignored.append(f"{normalized_name} | extensión no soportada")
                     continue
-                safe = safe_filename(normalized_name, fallback=f"imagen-{len(items)+1}{Path(normalized_name).suffix}")
+
+                if info.file_size == 0:
+                    ignored.append(f"{normalized_name} | archivo vacío")
+                    continue
+
+                safe = safe_filename(normalized_name, fallback=f"imagen-{len(items)+1}{suffix}")
                 out = unique_path(dest_dir, safe)
                 with zf.open(info) as source, out.open("wb") as target:
                     shutil.copyfileobj(source, target)
+
                 # Keep the ZIP internal path so rename can use the folder name as SKU.
+                # Example: 123456/foto.jpg -> SKU 123456 -> P123456-1.jpg
                 items.append(ImageItem(out, normalized_name))
     except zipfile.BadZipFile as exc:
         raise ProcessingError(f"ZIP inválido: {zip_path.name}") from exc
