@@ -1,41 +1,58 @@
-# Lea Tools - Resize & Rename Web v1.6
+# Lea Tools - Resize & Rename Web v1.7 RC
 
-Herramienta web interna para procesar imágenes del equipo de Contenidos.
+Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
 ## Funciones principales
 
-- Resize a JPG con fondo blanco y centrado.
-- Renombrado `P######-n` por carpeta o por nombre de archivo.
-- Modo combinado: renombrar + resize.
-- Preset oficial **Tienda Volar - Tienda Inglesa**: `1200x900`, calidad `90`, revisión `800/500`.
-- Opciones personalizadas por tanda.
-- Validación previa, preview, detección de avisos y nombres repetidos.
-- ZIP final con imágenes y reportes.
-- `Reporte.xlsx`, `Resumen.txt` y `BajaResolucion.txt`.
-- Acceso por contraseña mediante variable de entorno.
-- Docker listo para Render o servidor interno.
+- Resize a JPG con fondo blanco y lienzo 1200×900 por defecto.
+- Solo renombrar como `P######-n` sin modificar imagen original.
+- Renombrar + resize en una misma tanda.
+- Rename por nombre de carpeta o por SKU inicial del archivo.
+- Preset oficial y parámetros personalizados.
+- Validación previa, preview de salida y detección de posibles incidencias.
+- Reportes: `Resumen.txt`, `BajaResolucion.txt` y `Reporte.xlsx`.
+- Login por contraseña configurable con variable de entorno.
+- Deploy con Docker + ImageMagick.
 
-## Deploy recomendado
+## Release Candidate v1.7
 
-Para Sistemas, ver:
+Esta versión suma elementos para cierre y entrega a Sistemas:
 
-- `docs/DEPLOY_SISTEMAS.md`
-- `.env.example`
-- `docker-compose.yml`
+- Página `/about` con información técnica del servicio.
+- Descarga `/sample-package` con paquete de prueba.
+- Checklist QA en `docs/QA_CHECKLIST.md`.
+- Release notes en `docs/RELEASE_NOTES.md`.
+- Documentación de deploy interno en `docs/DEPLOY_SISTEMAS.md`.
+- Manual de usuario en `docs/MANUAL_USUARIO.md`.
 
-## Variables principales
+## Variables de entorno recomendadas
+
+Copiar `.env.example` como referencia.
 
 ```env
 ACCESS_PASSWORD=Contenidos2027
-AUTH_SECRET=cambiar-por-un-secreto-largo
+COOKIE_SECURE=true
+COOKIE_SAMESITE=lax
 MAX_FILES=500
 MAX_TOTAL_UPLOAD_MB=512
 JOB_TTL_MINUTES=90
 ```
 
-`ACCESS_PASSWORD` es obligatoria/recomendada en producción. Si no existe, la app usa un valor por defecto solo para pruebas.
+## Ejecutar con Docker
+
+```bash
+docker compose up --build
+```
+
+Abrir:
+
+```text
+http://localhost:10000
+```
 
 ## Ejecutar local con Python
+
+Requiere ImageMagick local disponible como `magick` o ruta en `magick_path.txt`.
 
 ```powershell
 python -m venv .venv
@@ -44,26 +61,11 @@ pip install -r requirements.txt
 python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 ```
 
-En Windows local con ImageMagick portable, crear `magick_path.txt` apuntando a la carpeta donde está `magick.exe`.
+## Endpoints útiles
 
-## Ejecutar con Docker
+- `/` herramienta principal.
+- `/login` acceso.
+- `/health` estado del servicio.
+- `/about` información técnica.
+- `/sample-package` descarga ZIP de prueba.
 
-```bash
-docker build -t lea-tools-resize-web .
-docker run -d --name lea-tools-resize-web -p 10000:10000 -e ACCESS_PASSWORD="Contenidos2027" lea-tools-resize-web
-```
-
-O con compose:
-
-```bash
-cp .env.example .env
-docker compose up -d --build
-```
-
-## Health check
-
-```text
-/health
-```
-
-Devuelve versión, estado de ImageMagick, límites configurados y si la contraseña viene de variable de entorno. No expone la contraseña.

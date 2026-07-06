@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.6"
+VERSION = "1.7"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -1033,6 +1033,7 @@ async def health():
             "ok": True,
             "app": APP_NAME,
             "version": VERSION,
+            "release": "release-candidate",
             "imagemagick": mode,
             "command": cmd,
             "password_source": ACCESS_PASSWORD_SOURCE,
@@ -1046,6 +1047,55 @@ async def health():
         }
     except Exception as exc:  # noqa: BLE001
         return JSONResponse(status_code=500, content={"ok": False, "error": str(exc)})
+
+
+@app.get("/about", response_class=HTMLResponse)
+async def about_page(request: Request):
+    if not is_authorized(request):
+        return auth_redirect()
+    try:
+        mode, cmd, _env = get_imagemagick_command()
+        im_status = "OK"
+        im_command = cmd
+        im_mode = mode
+    except Exception as exc:  # noqa: BLE001
+        im_status = humanize_exception(exc)
+        im_command = "No disponible"
+        im_mode = "No disponible"
+
+    return templates.TemplateResponse(
+        "about.html",
+        {
+            "request": request,
+            "version": VERSION,
+            "app_name": APP_NAME,
+            "imagemagick_status": im_status,
+            "imagemagick_mode": im_mode,
+            "imagemagick_command": im_command,
+            "max_files": MAX_FILES,
+            "max_mb": MAX_TOTAL_UPLOAD_MB,
+            "job_ttl_minutes": JOB_TTL_MINUTES,
+            "password_source": ACCESS_PASSWORD_SOURCE,
+            "password_from_environment": ACCESS_PASSWORD_SOURCE != "default",
+            "cookie_secure": COOKIE_SECURE,
+            "output_width": OUTPUT_WIDTH,
+            "output_height": OUTPUT_HEIGHT,
+            "min_long": MIN_LONG_SIDE,
+            "min_short": MIN_SHORT_SIDE,
+            "jpeg_quality": JPEG_QUALITY,
+        },
+    )
+
+
+@app.get("/sample-package")
+async def sample_package(request: Request):
+    if not is_authorized(request):
+        return auth_redirect()
+
+    sample_path = BASE_DIR / "samples" / "paquete_prueba_lea_tools.zip"
+    if not sample_path.exists():
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Paquete de prueba no disponible en esta versión."})
+    return FileResponse(path=sample_path, media_type="application/zip", filename="paquete_prueba_lea_tools.zip")
 
 
 @app.post("/process")

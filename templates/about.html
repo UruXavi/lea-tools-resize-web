@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Info técnica - Lea Tools</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="app-shell about-shell">
+    <header class="app-header card about-header">
+      <div class="brand-block">
+        <div class="logo">LT</div>
+        <div>
+          <p class="eyebrow">Lea Tools</p>
+          <h1>Información técnica <span>v{{ version }} RC</span></h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="ghost subtle action-link" href="/">Volver</a>
+        <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
+      </div>
+    </header>
+
+    <section class="about-grid">
+      <article class="card about-card">
+        <p class="eyebrow">Estado</p>
+        <h2>Motor y servidor</h2>
+        <dl class="tech-list">
+          <div><dt>App</dt><dd>{{ app_name }}</dd></div>
+          <div><dt>Versión</dt><dd>{{ version }} Release Candidate</dd></div>
+          <div><dt>ImageMagick</dt><dd>{{ imagemagick_status }}</dd></div>
+          <div><dt>Modo</dt><dd>{{ imagemagick_mode }}</dd></div>
+          <div><dt>Comando</dt><dd>{{ imagemagick_command }}</dd></div>
+          <div><dt>Health check</dt><dd><a href="/health" target="_blank" rel="noopener">/health</a></dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Configuración</p>
+        <h2>Valores por defecto</h2>
+        <dl class="tech-list">
+          <div><dt>Salida oficial</dt><dd>{{ output_width }}×{{ output_height }} JPG</dd></div>
+          <div><dt>Calidad</dt><dd>{{ jpeg_quality }}</dd></div>
+          <div><dt>Revisión</dt><dd>Lado largo &lt; {{ min_long }} o lado corto &lt; {{ min_short }}</dd></div>
+          <div><dt>Máximo imágenes</dt><dd>{{ max_files }}</dd></div>
+          <div><dt>Máximo tanda</dt><dd>{{ max_mb }} MB</dd></div>
+          <div><dt>Vida temporales</dt><dd>{{ job_ttl_minutes }} minutos</dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">Acceso</p>
+        <h2>Seguridad</h2>
+        <dl class="tech-list">
+          <div><dt>Contraseña</dt><dd>{% if password_from_environment %}Variable de entorno{% else %}Valor por defecto{% endif %}</dd></div>
+          <div><dt>Fuente</dt><dd>{{ password_source }}</dd></div>
+          <div><dt>Cookie HTTPS</dt><dd>{{ cookie_secure }}</dd></div>
+          <div><dt>Uso recomendado</dt><dd>URL interna, VPN/red corporativa y variable ACCESS_PASSWORD.</dd></div>
+        </dl>
+      </article>
+
+      <article class="card about-card">
+        <p class="eyebrow">QA</p>
+        <h2>Prueba rápida</h2>
+        <p>Descargá un ZIP con imágenes de ejemplo para validar resize, rename por carpeta, archivo sin SKU y baja resolución.</p>
+        <div class="about-actions">
+          <a class="primary action-link" href="/sample-package">Descargar paquete de prueba</a>
+          <a class="ghost action-link" href="/">Abrir herramienta</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

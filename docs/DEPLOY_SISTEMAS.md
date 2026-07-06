@@ -108,3 +108,31 @@ Dentro de esa ubicación la app crea `lea_tools_resize_web`.
 - Definir `ACCESS_PASSWORD` y `AUTH_SECRET` desde variables del entorno.
 - Mantener límites de peso/cantidad.
 - Evitar exponer el servicio directamente a internet sin controles de red.
+
+## Validación recomendada para Sistemas
+
+Después del deploy:
+
+1. Abrir `/health` y confirmar:
+   - `ok: true`
+   - `password_from_environment: true`
+   - ImageMagick detectado.
+2. Abrir `/about` y revisar la información técnica.
+3. Descargar `/sample-package`.
+4. Procesar el paquete de prueba en los 3 modos.
+5. Confirmar que se generen ZIP, TXT y XLSX.
+
+## Paquete de prueba
+
+La app incluye `samples/paquete_prueba_lea_tools.zip`, también disponible desde:
+
+```text
+/sample-package
+```
+
+Contiene imágenes suficientes para validar:
+
+- rename por carpeta.
+- archivo sin SKU.
+- imagen a revisar por baja resolución.
+- resize normal.

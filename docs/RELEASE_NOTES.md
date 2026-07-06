@@ -1,0 +1,40 @@
+# Release notes - Lea Tools Resize & Rename Web
+
+## v1.7 RC
+
+Versión candidata para entrega a Sistemas.
+
+### Nuevo
+
+- Página `/about` con información técnica del servicio.
+- Endpoint `/sample-package` para descargar un ZIP de prueba.
+- Checklist QA en `docs/QA_CHECKLIST.md`.
+- Release notes en `docs/RELEASE_NOTES.md`.
+- Documentación de deploy y manual actualizados.
+
+### Mantenido
+
+- Interfaz y flujo aprobados desde v1.2.
+- Preset oficial **Tienda Volar - Tienda Inglesa**.
+- Tres modos: Resize, Solo rename y Rename + Resize.
+- Reporte.xlsx, Resumen.txt y BajaResolucion.txt.
+- Login por contraseña con variable `ACCESS_PASSWORD`.
+- Docker + ImageMagick.
+
+## v1.6
+
+- Paquete preparado para Sistemas: Dockerfile producción, docker-compose, documentación y variables de entorno.
+
+## v1.5.x
+
+- Presets rápidos, validación previa, orden de rename y corrección de preset personalizado.
+- Diagnóstico de contraseña desde `/health`.
+
+## v1.2 - v1.4
+
+- Flujo visual aprobado: cargar → proceso → opciones → procesar/descargar.
+- Gestión de selección, quitar archivos con aviso, historial y copiar resumen.
+
+## v0.8 - v0.9
+
+- Reporte.xlsx, ayuda interna, opciones avanzadas y miniaturas.

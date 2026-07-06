@@ -86,3 +86,13 @@ Incluye filtros para revisar:
 - A revisar.
 - Ignoradas.
 - Errores.
+
+## Prueba rápida
+
+En la parte superior de la app podés usar **Paquete prueba** para descargar un ZIP de ejemplo.
+Sirve para validar cómo funciona cada modo sin usar imágenes reales.
+
+## Información técnica
+
+El botón **Info técnica** muestra versión, motor ImageMagick, límites y estado general del servicio.
+Esta pantalla es útil para Sistemas o para confirmar que la app está tomando la contraseña desde variable de entorno.
