@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.7"
+VERSION = "1.7.1"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))

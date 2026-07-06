@@ -1,5 +1,12 @@
 # Release notes - Lea Tools Resize & Rename Web
 
+## v1.7.1 RC
+
+- Limpieza visual del header superior.
+- Botones técnicos agrupados en menú Recursos.
+- Versión separada en badge para que no se mezcle con el título.
+- Pasos en una segunda línea para mantener orden sin saturar.
+
 ## v1.7 RC
 
 Versión candidata para entrega a Sistemas.

@@ -8,36 +8,44 @@
 </head>
 <body>
   <main class="app-shell flow-shell">
-    <header class="app-header card">
-      <div class="brand-block">
-        <div class="logo">LT</div>
-        <div>
-          <p class="eyebrow">Lea Tools</p>
-          <h1>Resize & Rename <span>v{{ version }} RC</span></h1>
+    <header class="app-header card clean-header">
+      <div class="header-topline">
+        <div class="brand-block">
+          <div class="logo">LT</div>
+          <div class="brand-copy">
+            <p class="eyebrow">Lea Tools</p>
+            <h1>Resize & Rename</h1>
+            <span class="version-badge">v{{ version }} RC</span>
+          </div>
+        </div>
+
+        <div class="state-card" id="stateCard">
+          <span class="state-dot"></span>
+          <div>
+            <strong id="stateTitle">Esperando</strong>
+            <p id="stateText">Cargá imágenes para comenzar.</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="helpButton" class="ghost subtle" type="button">Cómo usar</button>
+          <details class="resources-menu">
+            <summary class="ghost subtle">Recursos</summary>
+            <div class="resources-panel">
+              <a href="/about">Info técnica</a>
+              <a href="/sample-package">Paquete prueba</a>
+            </div>
+          </details>
+          <button id="clearButton" class="ghost" disabled>Nueva tanda</button>
+          <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
         </div>
       </div>
 
-      <div class="state-card" id="stateCard">
-        <span class="state-dot"></span>
-        <div>
-          <strong id="stateTitle">Esperando</strong>
-          <p id="stateText">Cargá imágenes para comenzar.</p>
-        </div>
-      </div>
-
-      <nav class="steps">
+      <nav class="steps header-steps">
         <div class="step active" id="stepUpload"><span>1</span>Cargar</div>
         <div class="step" id="stepProcess"><span>2</span>Proceso</div>
         <div class="step" id="stepDownload"><span>3</span>Descargar</div>
       </nav>
-
-      <div class="header-actions">
-        <button id="helpButton" class="ghost subtle" type="button">Cómo usar</button>
-        <a class="ghost subtle action-link" href="/about">Info técnica</a>
-        <a class="ghost subtle action-link" href="/sample-package">Paquete prueba</a>
-        <button id="clearButton" class="ghost" disabled>Nueva tanda</button>
-        <form method="post" action="/logout"><button class="ghost subtle" type="submit">Salir</button></form>
-      </div>
     </header>
 
     <section class="flow-layout">

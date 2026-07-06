@@ -1,4 +1,4 @@
-# Checklist QA - Lea Tools Resize & Rename Web v1.7 RC
+# Checklist QA - Lea Tools Resize & Rename Web v1.7.1 RC
 
 Usar antes de entregar la app a Sistemas o al equipo.
 
