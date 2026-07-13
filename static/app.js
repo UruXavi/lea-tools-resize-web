@@ -61,6 +61,7 @@ let lastSummaryText = '';
 let processHistory = loadHistory();
 const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, maxZipMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
 const ADVANCED_CONFIG_KEY = 'leaToolsResizeAdvancedConfig';
+const LAST_RESULT_KEY = 'leaToolsLastResult';
 
 function loadHistory() {
   try {
@@ -108,6 +109,93 @@ function addHistoryItem(result) {
   processHistory = processHistory.slice(0, 6);
   saveHistory();
   renderHistory();
+}
+
+function saveLastResult(result) {
+  if (!result || !result.job_id) return;
+  const ttlMs = Number(result.expires_minutes || 90) * 60 * 1000;
+  const payload = {
+    savedAt: Date.now(),
+    expiresAt: Date.now() + ttlMs,
+    result
+  };
+  try {
+    localStorage.setItem(LAST_RESULT_KEY, JSON.stringify(payload));
+  } catch {
+    // Last result recovery is optional.
+  }
+}
+
+function loadLastResult() {
+  try {
+    const raw = localStorage.getItem(LAST_RESULT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.result) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function clearLastResult() {
+  try { localStorage.removeItem(LAST_RESULT_KEY); } catch { /* optional */ }
+}
+
+function showExpiredResult(message) {
+  hideDownloadBar();
+  clearLastResult();
+  const safeMessage = message || 'El resultado ya no está disponible. Volvé a procesar la tanda.';
+  resultBox.className = 'result-box muted expired-result';
+  resultBox.innerHTML = `
+    <div class="expired-card">
+      <strong>Resultado no disponible</strong>
+      <span>${escapeHtml(safeMessage)}</span>
+      <em>Tip: descargá el ZIP apenas termina el proceso, especialmente en Render Free.</em>
+    </div>
+  `;
+  statusBox.className = 'status warning';
+  statusBox.textContent = 'Resultado vencido o reiniciado.';
+  setState('warning', 'Resultado vencido', 'Procesá la tanda nuevamente.');
+}
+
+async function startVerifiedDownload(url, jobId, kind, label) {
+  if (!url || url === '#') return;
+  if (!jobId || !kind) {
+    window.location.href = url;
+    return;
+  }
+  statusBox.className = 'status';
+  statusBox.textContent = `Comprobando ${label || 'descarga'}...`;
+  try {
+    const response = await fetch(`/job/${jobId}/availability?kind=${encodeURIComponent(kind)}`, { cache: 'no-store' });
+    const rawText = await response.text();
+    let data = null;
+    try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+    if (!response.ok || !data || data.ok === false || data.available === false) {
+      const message = (data && data.error) || rawText || 'El resultado ya no está disponible.';
+      showExpiredResult(message);
+      return;
+    }
+    statusBox.className = 'status ok';
+    statusBox.textContent = 'Descarga iniciada.';
+    window.location.href = url;
+  } catch {
+    showExpiredResult('No se pudo comprobar la descarga. El servidor pudo estar reiniciando. Volvé a intentar o procesá nuevamente.');
+  }
+}
+
+function restoreLastResultIfAvailable() {
+  const saved = loadLastResult();
+  if (!saved || !saved.result) return;
+  if (Number(saved.expiresAt || 0) <= Date.now()) {
+    clearLastResult();
+    return;
+  }
+  renderResult(saved.result, { addToHistory: false, scroll: false, record: false, recovered: true });
+  statusBox.className = 'status warning';
+  statusBox.textContent = 'Último resultado recuperado. Descargalo si todavía está disponible.';
+  setState('warning', 'Último resultado', 'Puede vencer si el servidor reinicia.');
 }
 
 function buildSummaryText(result) {
@@ -404,7 +492,7 @@ function addFiles(files) {
 function hideDownloadBar() {
   downloadBar.classList.add('hidden');
   downloadBarTitle.textContent = 'ZIP listo';
-  downloadBarText.textContent = 'Descargá el ZIP, el Excel o los reportes TXT.';
+  downloadBarText.textContent = 'Descargá al finalizar. El resultado es temporal.';
   downloadBarActions.innerHTML = '';
 }
 
@@ -844,28 +932,41 @@ function renderThumbPreview(preview) {
   }
 }
 
-function renderResult(result) {
+function renderResult(result, options = {}) {
   const processed = Number(result.processed || 0);
   const review = Number(result.review || 0);
   const ignored = Number(result.ignored || 0);
   const errors = Number(result.errors || 0);
   const downloads = result.downloads || {};
+  const jobId = result.job_id || '';
 
   const hasIssues = review > 0 || ignored > 0 || errors > 0;
   lastSummaryText = buildSummaryText(result);
+  const availabilityNote = result.availability_note || 'El resultado es temporal: descargalo al finalizar. Si Render reinicia, puede dejar de estar disponible.';
+  const downloadButton = (kind, label, extraClass = '') => `
+    <button class="download-link ${extraClass}" type="button" data-download-url="${escapeHtml(downloads[kind] || '#')}" data-download-kind="${escapeHtml(kind)}" data-job-id="${escapeHtml(jobId)}">${escapeHtml(label)}</button>
+  `;
   const downloadHtml = `
-    <a class="download-link primary-link" href="${downloads.zip || '#'}" download>Descargar ZIP</a>
+    ${downloadButton('zip', 'Descargar ZIP', 'primary-link')}
     <button class="download-link copy-summary-button" type="button">Copiar resumen</button>
-    <a class="download-link" href="${downloads.reporte || '#'}" download>Reporte.xlsx</a>
-    <a class="download-link" href="${downloads.resumen || '#'}" download>Resumen.txt</a>
-    <a class="download-link" href="${downloads.baja || '#'}" download>BajaResolucion.txt</a>
+    ${downloadButton('reporte', 'Reporte.xlsx')}
+    ${downloadButton('resumen', 'Resumen.txt')}
+    ${downloadButton('baja', 'BajaResolucion.txt')}
   `;
 
   downloadBarActions.innerHTML = downloadHtml;
   const copyButton = downloadBarActions.querySelector('.copy-summary-button');
   if (copyButton) copyButton.addEventListener('click', copySummary);
-  downloadBarTitle.textContent = hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos';
-  downloadBarText.textContent = `${processed} procesadas · ${review} revisar · ${ignored} ignoradas · ${errors} errores`;
+  downloadBarActions.querySelectorAll('[data-download-url]').forEach(button => {
+    button.addEventListener('click', () => startVerifiedDownload(
+      button.dataset.downloadUrl,
+      button.dataset.jobId,
+      button.dataset.downloadKind,
+      button.textContent
+    ));
+  });
+  downloadBarTitle.textContent = options.recovered ? 'Último resultado disponible' : (hasIssues ? 'ZIP listo con avisos' : 'ZIP listo sin avisos');
+  downloadBarText.textContent = `${processed} procesadas · ${review} revisar · ${ignored} ignoradas · ${errors} errores · descargá al finalizar`;
   downloadBar.classList.remove('hidden');
 
   let html = `
@@ -884,12 +985,13 @@ function renderResult(result) {
   if (result.ignored_preview && result.ignored_preview.length) html += issueGroup('Ignoradas', result.ignored_preview);
   if (result.errors_preview && result.errors_preview.length) html += issueGroup('Errores', result.errors_preview);
 
-  html += `<div class="issue-group"><h5>Temporal</h5><div class="issue-row"><strong>Disponible por ${Number(result.expires_minutes || 90)} min.</strong><span></span></div></div>`;
+  html += `<div class="issue-group availability-group"><h5>Disponibilidad</h5><div class="issue-row"><strong>Disponible aprox. por ${Number(result.expires_minutes || 90)} min.</strong><span>temporal</span></div><div class="availability-note">${escapeHtml(availabilityNote)}</div></div>`;
 
   resultBox.className = 'result-box';
   resultBox.innerHTML = html;
-  addHistoryItem(result);
-  if (downloadBar && !downloadBar.classList.contains('hidden')) {
+  if (options.record !== false) saveLastResult(result);
+  if (options.addToHistory !== false) addHistoryItem(result);
+  if (options.scroll !== false && downloadBar && !downloadBar.classList.contains('hidden')) {
     downloadBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
@@ -1135,7 +1237,7 @@ processButton.addEventListener('click', async () => {
       statusBox.textContent = result.message || 'Tanda recibida. Procesando en segundo plano...';
       resultBox.className = 'result-box muted';
       resultBox.textContent = `Procesando en servidor... 0/${Number(result.total || 0)}`;
-      setState('processing', 'Procesando', 'La tanda quedó en cola. No cierres esta pestaña hasta ver la descarga.');
+      setState('processing', 'Procesando', 'No cierres esta pestaña hasta ver la descarga.');
       result = await pollJobStatus(result.status_url);
     }
 
@@ -1176,3 +1278,4 @@ window.addEventListener('beforeunload', clearThumbUrls);
 applySavedAdvancedConfig();
 renderHistory();
 renderAll();
+restoreLastResultIfAvailable();

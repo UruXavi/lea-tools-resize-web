@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8.4"
+VERSION = "1.8.5"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -1214,7 +1214,7 @@ async def health():
             "ok": True,
             "app": APP_NAME,
             "version": VERSION,
-            "release": "release-candidate",
+            "release": "stable",
             "imagemagick": mode,
             "command": cmd,
             "password_source": ACCESS_PASSWORD_SOURCE,
@@ -1390,6 +1390,7 @@ def process_job_background(
                 "reporte": f"/download/{job_dir.name}/reporte",
             },
             "expires_minutes": JOB_TTL_MINUTES,
+            "availability_note": "El resultado es temporal. Descargalo al finalizar; si Render duerme o reinicia, puede dejar de estar disponible.",
             "server_limits": {
                 "max_files": MAX_FILES,
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
@@ -1503,6 +1504,71 @@ async def job_status(request: Request, job_id: str):
     return status
 
 
+
+@app.get("/job/{job_id}/availability")
+async def job_availability(request: Request, job_id: str, kind: str = "zip"):
+    """Lightweight check before download.
+
+    This gives the frontend a friendly message if a coworker comes back later
+    and Render already restarted/cleaned the temporary result.
+    """
+    if not is_authorized(request):
+        return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado. Volvé a ingresar la clave."})
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Resultado no encontrado."})
+    job_dir = TMP_ROOT / job_id
+    status = read_job_status(job_dir)
+    if not status:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "ok": False,
+                "available": False,
+                "reason": "expired_or_restarted",
+                "error": "El resultado ya no está disponible. Es posible que haya expirado, se haya limpiado o que el servidor haya reiniciado. Volvé a procesar la tanda.",
+            },
+        )
+    if status.get("state") != "done":
+        return JSONResponse(
+            status_code=409,
+            content={
+                "ok": False,
+                "available": False,
+                "reason": "not_ready",
+                "error": "El resultado todavía no está listo para descargar.",
+                "state": status.get("state"),
+            },
+        )
+    paths = {
+        "zip": job_dir / "Lea Tools Resultado.zip",
+        "resumen": job_dir / "reportes" / "Resumen.txt",
+        "baja": job_dir / "reportes" / "BajaResolucion.txt",
+        "reporte": job_dir / "reportes" / "Reporte.xlsx",
+    }
+    if kind not in paths:
+        return JSONResponse(status_code=404, content={"ok": False, "available": False, "error": "Descarga inválida."})
+    path = paths[kind]
+    if not path.exists():
+        return JSONResponse(
+            status_code=404,
+            content={
+                "ok": False,
+                "available": False,
+                "reason": "missing_file",
+                "error": "El archivo de descarga ya no está disponible. Volvé a procesar la tanda.",
+            },
+        )
+    return {
+        "ok": True,
+        "available": True,
+        "kind": kind,
+        "job_id": job_id,
+        "size_bytes": path.stat().st_size,
+        "expires_minutes": JOB_TTL_MINUTES,
+        "message": "Resultado disponible.",
+    }
+
+
 @app.get("/download/{job_id}/{kind}")
 async def download_result(request: Request, job_id: str, kind: str):
     if not is_authorized(request):
@@ -1527,7 +1593,7 @@ async def download_result(request: Request, job_id: str, kind: str):
             status_code=404,
             content={
                 "ok": False,
-                "error": "El resultado ya no está disponible. Procesá la tanda otra vez.",
+                "error": "El resultado ya no está disponible. Puede haber expirado o el servidor pudo haber reiniciado. Procesá la tanda otra vez.",
             },
         )
 
