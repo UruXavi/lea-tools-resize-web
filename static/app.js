@@ -1280,7 +1280,7 @@ renderHistory();
 renderAll();
 restoreLastResultIfAvailable();
 
-// v1.8.6 - visual preferences: light/dark theme and comfortable/compact density.
+// v1.8.7 - visual preferences: light/dark theme and comfortable/compact density.
 const THEME_KEY = 'leaToolsThemePreference';
 const DENSITY_KEY = 'leaToolsDensityPreference';
 const themeSelect = document.getElementById('themeSelect');

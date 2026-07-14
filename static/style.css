@@ -869,7 +869,7 @@ button.download-link {
   font-size: 12px;
 }
 
-/* v1.8.6 - Visual polish, comfortable/compact density and light mode */
+/* v1.8.7 - Visual polish, comfortable/compact density and light mode */
 .view-panel {
   min-width: 230px;
   gap: 10px;
@@ -1008,4 +1008,136 @@ body.comfort-view .flow-side { gap: 18px; }
   .view-panel { left: 0; right: auto; }
   body.compact-view .flow-layout { grid-template-columns: 1fr; }
   body.compact-view .upload-grid { grid-template-columns: 1fr; }
+}
+
+
+/* v1.8.7 - Compacta real: menos scroll sin perder estética */
+body.compact-view .app-shell {
+  width: min(1380px, calc(100% - 18px));
+  margin: 8px auto 14px;
+  gap: 10px;
+}
+body.compact-view .clean-header.app-header {
+  padding: 10px 12px;
+  gap: 8px;
+  border-radius: 20px;
+}
+body.compact-view .header-topline {
+  grid-template-columns: minmax(220px, .9fr) minmax(200px, .72fr) auto;
+  gap: 10px;
+}
+body.compact-view .brand-block { gap: 9px; }
+body.compact-view .logo { width: 42px; height: 42px; border-radius: 14px; }
+body.compact-view .eyebrow { font-size: 9px; margin-bottom: 1px; letter-spacing: .1em; }
+body.compact-view .brand-block h1 { font-size: 20px; line-height: 1; }
+body.compact-view .version-badge { min-height: 20px; padding: 0 7px; font-size: 10px; }
+body.compact-view .state-card { min-height: 42px; padding: 7px 9px; border-radius: 14px; gap: 8px; }
+body.compact-view .state-dot { width: 9px; height: 9px; margin-top: 3px; }
+body.compact-view .state-card strong { font-size: 13px; margin-bottom: 0; }
+body.compact-view .state-card p { font-size: 11px; max-height: 1.25em; overflow: hidden; }
+body.compact-view .header-actions { gap: 6px; }
+body.compact-view .ghost,
+body.compact-view .resources-menu summary { min-height: 32px; padding: 0 10px; font-size: 12px; }
+body.compact-view .resources-panel { top: calc(100% + 6px); padding: 6px; border-radius: 15px; }
+body.compact-view .resources-panel a { min-height: 32px; padding: 0 10px; font-size: 12px; }
+body.compact-view .view-panel { min-width: 210px; gap: 8px; }
+body.compact-view .mini-select { min-height: 34px; border-radius: 11px; }
+body.compact-view .header-steps { padding-top: 7px; gap: 6px; }
+body.compact-view .step { min-height: 26px; padding: 0 10px; gap: 5px; font-size: 11px; }
+body.compact-view .step span { width: 17px; height: 17px; border-radius: 7px; font-size: 9px; }
+
+body.compact-view .flow-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; }
+body.compact-view .flow-main,
+body.compact-view .flow-side { gap: 10px; }
+body.compact-view .flow-side { top: 92px; }
+body.compact-view .flow-card,
+body.compact-view .command-center { padding: 12px 14px; border-radius: 20px; }
+body.compact-view .flow-number { width: 28px; height: 28px; border-radius: 10px; font-size: 12px; }
+body.compact-view .flow-heading { gap: 9px; margin-bottom: 9px; }
+body.compact-view .flow-heading h2 { font-size: 18px; line-height: 1.08; }
+body.compact-view .config-pill { min-height: 24px; padding: 0 9px; font-size: 10.5px; }
+
+body.compact-view .upload-grid { grid-template-columns: minmax(280px, 1fr) 220px; gap: 10px; }
+body.compact-view .dropzone { min-height: 120px; border-radius: 18px; }
+body.compact-view .drop-content { padding: 12px; }
+body.compact-view .upload-icon { width: 38px; height: 38px; border-radius: 13px; font-size: 24px; margin-bottom: 6px; }
+body.compact-view .drop-content h3 { font-size: 17px; margin-bottom: 2px; }
+body.compact-view .drop-content p { font-size: 12px; }
+body.compact-view .upload-aside { gap: 8px; }
+body.compact-view .upload-aside p { font-size: 12px; line-height: 1.24; }
+body.compact-view .folder-button { min-height: 34px; padding: 0 12px; font-size: 12px; }
+body.compact-view .selection-actions { gap: 6px; }
+body.compact-view .selection-actions span { font-size: 11px; }
+body.compact-view .mini-button { min-height: 30px; padding: 0 9px; margin: 0 10px 10px; font-size: 11px; }
+
+body.compact-view .v15-process-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+body.compact-view .field-label { margin-bottom: 5px; font-size: 9.5px; }
+body.compact-view .mode-select { min-height: 36px; padding: 0 10px; border-radius: 12px; font-size: 12px; }
+body.compact-view .mode-help { display: none; }
+body.compact-view .custom-edit-button:not(.hidden) { display: inline-flex; margin-top: 6px; }
+body.compact-view .preflight-box { grid-column: span 2; min-height: 54px; padding: 8px 10px; border-radius: 13px; }
+body.compact-view .preflight-box strong { font-size: 12px; }
+body.compact-view .preflight-box span { font-size: 11px; line-height: 1.25; }
+body.compact-view .process-actions-v15 { gap: 8px; }
+body.compact-view .process-actions-v15 .primary,
+body.compact-view .process-actions-v15 .validate-button { min-height: 38px; border-radius: 13px; font-size: 12px; }
+body.compact-view .primary { min-height: 38px; border-radius: 13px; }
+
+body.compact-view .advanced-details { border-radius: 18px; }
+body.compact-view .advanced-details summary,
+body.compact-view .compact-details summary { padding: 8px 11px; font-size: 12px; }
+body.compact-view .advanced-details summary span,
+body.compact-view .compact-details summary span { font-size: 10.5px; }
+body.compact-view .advanced-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 10px 11px; }
+body.compact-view .advanced-grid label { gap: 4px; font-size: 10px; }
+body.compact-view .advanced-grid input { min-height: 32px; padding: 0 8px; border-radius: 10px; }
+body.compact-view .advanced-actions { padding: 0 11px 10px; gap: 6px; }
+body.compact-view .advanced-actions .mini-button { margin: 0; }
+
+body.compact-view .download-bar { padding: 10px 12px; gap: 10px; border-radius: 18px; }
+body.compact-view .download-eyebrow { font-size: 9px; margin-bottom: 1px; }
+body.compact-view .download-bar strong { font-size: 15px; margin-bottom: 0; }
+body.compact-view .download-bar span { font-size: 11px; }
+body.compact-view .download-actions { gap: 6px; }
+body.compact-view .download-link { min-height: 32px; padding: 0 10px; font-size: 11px; }
+body.compact-view .download-link.primary-link { min-height: 36px; padding-inline: 15px; font-size: 12px; }
+body.compact-view .status { min-height: 24px; padding: 0 8px; font-size: 11px; }
+body.compact-view .result-box { min-height: 86px; max-height: 260px; padding: 10px; border-radius: 14px; font-size: 12px; }
+
+body.compact-view .summary-card,
+body.compact-view .history-card { padding: 10px; border-radius: 18px; }
+body.compact-view .preview-card { border-radius: 18px; }
+body.compact-view .kpi-grid { gap: 7px; }
+body.compact-view .kpi { padding: 7px 8px; border-radius: 11px; }
+body.compact-view .kpi span { font-size: 9px; letter-spacing: .06em; }
+body.compact-view .kpi strong { margin-top: 2px; font-size: 17px; }
+body.compact-view .ready-card { margin-top: 8px; padding: 8px; border-radius: 12px; font-size: 11px; }
+body.compact-view .ready-card strong { font-size: 13px; }
+body.compact-view .thumb-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; max-height: 125px; padding: 8px; }
+body.compact-view .thumb-image { height: 54px; }
+body.compact-view .thumb-info { padding: 6px; gap: 2px; }
+body.compact-view .thumb-info strong,
+body.compact-view .thumb-info span { font-size: 10px; }
+body.compact-view .thumb-info em { font-size: 9px; padding: 1px 5px; }
+body.compact-view .preview-list { max-height: 140px; padding: 8px; font-size: 11.5px; }
+body.compact-view .file-list { max-height: 140px; padding: 8px; font-size: 11.5px; }
+body.compact-view .file-row,
+body.compact-view .preview-row,
+body.compact-view .issue-row { padding: 5px 0; gap: 7px; }
+body.compact-view .history-head { margin-bottom: 7px; }
+body.compact-view .history-head h3 { font-size: 15px; }
+body.compact-view .history-list { max-height: 130px; padding: 8px; gap: 6px; font-size: 12px; }
+
+@media (max-width: 1180px) {
+  body.compact-view .header-topline { grid-template-columns: 1fr; }
+  body.compact-view .flow-layout { grid-template-columns: 1fr; }
+  body.compact-view .flow-side { position: static; grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 920px) {
+  body.compact-view .upload-grid,
+  body.compact-view .v15-process-layout,
+  body.compact-view .process-actions-v15,
+  body.compact-view .flow-side { grid-template-columns: 1fr; }
+  body.compact-view .preflight-box { grid-column: auto; }
+  body.compact-view .advanced-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

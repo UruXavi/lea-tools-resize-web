@@ -1,4 +1,4 @@
-# Lea Tools - Resize & Rename Web v1.8.6 RC
+# Lea Tools - Resize & Rename Web v1.8.7 RC
 
 Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Inglesa**.
 
@@ -14,7 +14,7 @@ Herramienta web interna para procesar imágenes de **Tienda Volar - Tienda Ingle
 - Login por contraseña configurable con variable de entorno.
 - Deploy con Docker + ImageMagick.
 
-## Release Candidate v1.8.6
+## Release Candidate v1.8.7
 
 Esta versión suma elementos para cierre y entrega a Sistemas:
 
@@ -83,7 +83,7 @@ python -m uvicorn app:app --reload --host 127.0.0.1 --port 10000
 
 
 
-## v1.8.6 - Tandas grandes
+## v1.8.7 - Tandas grandes
 
 Esta versión procesa las tandas en segundo plano: primero recibe el ZIP/imágenes, devuelve un `job_id` y la interfaz consulta `/job/{job_id}/status` hasta que el ZIP final queda listo. Esto evita cortes por timeout del navegador/proxy en tandas grandes, por ejemplo ZIPs de 200+ MB.
 
@@ -96,17 +96,22 @@ MAX_ZIP_FILE_MB=512
 ```
 
 
-## v1.8.6 - Modo bajo consumo para tandas grandes
+## v1.8.7 - Modo bajo consumo para tandas grandes
 
 Esta versión está pensada para evitar reinicios por memoria en Render Free. Limita el uso de RAM de ImageMagick, usa disco como pixel cache, fuerza un solo hilo y evita recomprimir el ZIP final por defecto. Si aun así Render reinicia la instancia con tandas muy pesadas, dividir el ZIP en 2 o 3 partes sigue siendo el camino más seguro hasta moverlo al servidor interno.
 
 
 ## Descarga temporal
 
-Los resultados se guardan como archivos temporales por `JOB_TTL_MINUTES` minutos. En Render Free, si la instancia duerme o reinicia, el resultado puede dejar de estar disponible antes. La interfaz v1.8.6 avisa al usuario y verifica la disponibilidad antes de iniciar la descarga.
+Los resultados se guardan como archivos temporales por `JOB_TTL_MINUTES` minutos. En Render Free, si la instancia duerme o reinicia, el resultado puede dejar de estar disponible antes. La interfaz v1.8.7 avisa al usuario y verifica la disponibilidad antes de iniciar la descarga.
 
-## v1.8.6 - Visual Polish
+## v1.8.7 - Visual Polish
 - Agrega menú **Vista** con selector de tema Oscuro/Claro.
 - Agrega selector de espaciado **Cómoda/Compacta**.
 - Mantiene intacto el motor estable v1.8.4/v1.8.5.
 - La preferencia visual se guarda en el navegador del usuario.
+
+
+## v1.8.7 - Compacta real
+
+Ajuste visual sobre v1.8.6: el modo compacto ahora reduce realmente altura, espacios, tamaño de tarjetas, preview, panel lateral y controles, manteniendo la estética premium y sin tocar el motor de procesamiento.
