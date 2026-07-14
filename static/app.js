@@ -742,19 +742,46 @@ function selectionLimitIssues(totalBytes) {
   return issues;
 }
 
-function selectionRiskWarnings(totalBytes) {
-  const warnings = [];
+function batchRiskInfo(totalBytes) {
   const practicalTotalMb = Number(LEA_CONFIG.practicalTotalWarningMb || 300);
   const practicalZipMb = Number(LEA_CONFIG.practicalZipWarningMb || practicalTotalMb || 300);
-  const practicalTotalBytes = practicalTotalMb * 1024 * 1024;
-  const practicalZipBytes = practicalZipMb * 1024 * 1024;
-  const heavyZips = selectedFiles.filter(file => file.name.toLowerCase().endsWith('.zip') && file.size > practicalZipBytes);
+  const totalMb = totalBytes / (1024 * 1024);
+  const averageMb = selectedFiles.length ? totalMb / selectedFiles.length : 0;
+  const zipFiles = selectedFiles.filter(isZipFile);
+  const heavyZips = zipFiles.filter(file => file.size > practicalZipMb * 1024 * 1024);
 
-  if (totalBytes > practicalTotalBytes) {
-    warnings.push(`Tanda pesada para Render Free: supera ${practicalTotalMb} MB recomendados. Conviene dividirla.`);
+  let level = 'bajo';
+  if (totalMb >= practicalTotalMb * 1.35 || selectedFiles.length >= 400) level = 'alto';
+  else if (totalMb >= practicalTotalMb || heavyZips.length > 0 || selectedFiles.length >= 250) level = 'medio';
+
+  return {
+    level,
+    totalMb,
+    averageMb,
+    fileCount: selectedFiles.length,
+    zipCount: zipFiles.length,
+    heavyZipCount: heavyZips.length,
+    practicalTotalMb,
+    practicalZipMb
+  };
+}
+
+function riskLabel(info) {
+  if (!info || info.fileCount === 0) return 'riesgo bajo';
+  return `riesgo ${info.level} · ${info.totalMb.toFixed(0)} MB · ${info.fileCount} archivo(s) · promedio ${info.averageMb.toFixed(1)} MB`;
+}
+
+function selectionRiskWarnings(totalBytes) {
+  const warnings = [];
+  const info = batchRiskInfo(totalBytes);
+
+  if (info.level === 'alto') {
+    warnings.push(`Riesgo alto en Render Free: ${info.totalMb.toFixed(0)} MB / ${info.fileCount} archivo(s). Recomendado dividir en 2 o 3 partes.`);
+  } else if (info.level === 'medio') {
+    warnings.push(`Tanda pesada: ${info.totalMb.toFixed(0)} MB / ${info.fileCount} archivo(s). Puede demorar; si falla, dividila.`);
   }
-  if (heavyZips.length > 0) {
-    warnings.push(`${heavyZips.length} ZIP(s) superan ${practicalZipMb} MB recomendados para Render Free.`);
+  if (info.heavyZipCount > 0) {
+    warnings.push(`${info.heavyZipCount} ZIP(s) superan ${info.practicalZipMb} MB recomendados para Render Free.`);
   }
   return warnings;
 }
@@ -777,7 +804,8 @@ function renderPreflight(preview, limitIssues) {
   if ((preview.uploadDuplicates || []).length > 0) messages.push(`${preview.uploadDuplicates.length} archivo(s) con nombre repetido.`);
   if (preview.zipCount > 0) messages.push(`${preview.zipCount} ZIP(s) se validan en servidor.`);
 
-  const base = `<strong>${expected} listas para procesar</strong><span>${formatBytes(total)} · ${currentMode === 'rename' ? 'sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</span>`;
+  const riskInfo = batchRiskInfo(total);
+  const base = `<strong>${expected} listas para procesar</strong><span>${formatBytes(total)} · ${currentMode === 'rename' ? 'sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()} · ${riskLabel(riskInfo)}</span>`;
 
   if (messages.length === 0) {
     preflightBox.className = 'preflight-box ok';
@@ -816,7 +844,7 @@ function renderAll() {
   if (readyCard) {
     readyCard.innerHTML = selectedFiles.length === 0
       ? `Cargá archivos para ver el resumen. Límite: ${LEA_CONFIG.maxFiles} imágenes / ${LEA_CONFIG.maxMb} MB.`
-      : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length + riskWarnings.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</em>`;
+      : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length + riskWarnings.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()} · ${riskLabel(batchRiskInfo(total))}</em>`;
   }
 
   if (selectedFiles.length === 0) {
@@ -1050,9 +1078,11 @@ function validateOnly() {
     `<div class="result-metric error"><span>⛔</span><strong>${limitIssues.length}</strong><small>Bloqueos</small></div>`,
     `</div>`,
     `<div class="result-title">Validación previa · ${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'}</div>`,
-    `<div class="result-config">${formatBytes(total)} · orden ${sortOrderLabel()} · preset ${presetSelect ? presetSelect.options[presetSelect.selectedIndex].text : 'personalizado'}</div>`
+    `<div class="result-config">${formatBytes(total)} · ${riskLabel(batchRiskInfo(total))} · orden ${sortOrderLabel()} · preset ${presetSelect ? presetSelect.options[presetSelect.selectedIndex].text : 'personalizado'}</div>`
   ];
+  const riskWarnings = selectionRiskWarnings(total);
   if (limitIssues.length) rows.push(issueGroup('Bloqueos', limitIssues));
+  if (riskWarnings.length) rows.push(issueGroup('Riesgo de tanda pesada', riskWarnings));
   if (preview.ignored.length) rows.push(issueGroup('Se ignorarían', preview.ignored.map(x => `${x.input} | ${x.reason}`)));
   if ((preview.duplicates || []).length) rows.push(issueGroup('Nombres ajustados', preview.duplicates.map(x => `${x.desired} -> ${x.output}`)));
   if ((preview.uploadDuplicates || []).length) rows.push(issueGroup('Archivos repetidos', preview.uploadDuplicates.map(x => `${x.input} | ${x.reason}`)));
@@ -1178,7 +1208,8 @@ async function pollJobStatus(statusUrl) {
 
     const current = Number(status.current || 0);
     const total = Number(status.total || 0);
-    const msg = status.message || 'Procesando en servidor...';
+    const stage = status.stage ? `${status.stage} · ` : '';
+    const msg = stage + (status.message || 'Procesando en servidor...');
     const events = Array.isArray(status.recent_events) ? status.recent_events.slice(-3) : [];
     const eventText = events.length ? '\n' + events.map(e => `${e.at || ''} ${e.stage || ''}: ${e.message || ''}`.trim()).join('\n') : '';
     statusBox.className = 'status';
@@ -1298,7 +1329,9 @@ processButton.addEventListener('click', async () => {
     const totalMb = total / (1024 * 1024);
     const practicalMb = Number(LEA_CONFIG.practicalTotalWarningMb || 300);
     const extra = totalMb > practicalMb ? ` La tanda pesa ${totalMb.toFixed(0)} MB y supera el recomendado de ${practicalMb} MB para Render Free. Dividila en 2 o 3 partes o probá en servidor interno.` : (totalMb > 150 ? ' Para tandas grandes en Render Free, dividí el ZIP en 2 o 3 partes o probá en servidor interno.' : '');
-    resultBox.textContent = `No se pudo procesar la tanda.${extra}`;
+    resultBox.innerHTML = `<div>No se pudo procesar la tanda.${escapeHtml(extra)}</div><button class="ghost retry-button" type="button">Reintentar última tanda</button>`;
+    const retryButton = resultBox.querySelector('.retry-button');
+    if (retryButton) retryButton.addEventListener('click', () => processButton.click());
     setState('error', 'Error', error.message);
     setStep('process');
   } finally {

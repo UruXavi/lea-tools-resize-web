@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8.8"
+VERSION = "1.8.9"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -514,6 +514,31 @@ def should_review(width: int, height: int, config: ResizeConfig) -> bool:
     return long_side < config.min_long_side or short_side < config.min_short_side
 
 
+def review_reason(width: int, height: int, config: ResizeConfig) -> str:
+    """Human-readable reason for low-resolution review."""
+    if width <= 0 or height <= 0:
+        return "No se pudieron leer dimensiones"
+    long_side = max(width, height)
+    short_side = min(width, height)
+    reasons = []
+    if long_side < config.min_long_side:
+        reasons.append(f"lado largo {long_side}px menor a {config.min_long_side}px")
+    if short_side < config.min_short_side:
+        reasons.append(f"lado corto {short_side}px menor a {config.min_short_side}px")
+    return " y ".join(reasons) if reasons else "OK"
+
+
+def estimate_batch_risk(total_bytes: int, file_count: int, zip_count: int = 0) -> tuple[str, str]:
+    """Small risk label for Render Free / constrained instances."""
+    total_mb = total_bytes / (1024 * 1024) if total_bytes else 0
+    avg_mb = total_mb / max(file_count, 1)
+    if total_mb >= max(PRACTICAL_TOTAL_WARNING_MB, 1) * 1.35 or file_count >= 400:
+        return "alto", f"{total_mb:.0f} MB · {file_count} archivo(s) · promedio {avg_mb:.1f} MB"
+    if total_mb >= max(PRACTICAL_TOTAL_WARNING_MB, 1) or zip_count > 0 and total_mb >= max(PRACTICAL_ZIP_WARNING_MB, 1):
+        return "medio", f"{total_mb:.0f} MB · {file_count} archivo(s) · promedio {avg_mb:.1f} MB"
+    return "bajo", f"{total_mb:.0f} MB · {file_count} archivo(s) · promedio {avg_mb:.1f} MB"
+
+
 def resize_with_imagemagick(input_path: Path, output_path: Path, config: ResizeConfig) -> None:
     mode, command, im_env = get_imagemagick_command()
     args = [
@@ -898,7 +923,7 @@ def create_excel_report(
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "Reporte"
+    ws.title = "Detalle"
 
     title_fill = PatternFill("solid", fgColor="070B14")
     header_fill = PatternFill("solid", fgColor="D7B87B")
@@ -959,7 +984,7 @@ def create_excel_report(
             mode_label(mode),
             dims,
             "SI" if is_review else "NO",
-            "Baja resolución" if is_review else "",
+            review_reason(item.width, item.height, config) if is_review else "",
             item.dimension_source,
         ])
 
@@ -1035,7 +1060,9 @@ def create_excel_report(
             cell.fill = soft_fill
             cell.alignment = Alignment(vertical="center", wrap_text=True)
     summary.column_dimensions["A"].width = 24
-    summary.column_dimensions["B"].width = 34
+    summary.column_dimensions["B"].width = 42
+    summary.freeze_panes = "A3"
+    wb._sheets = [summary, ws]
 
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
@@ -1059,6 +1086,7 @@ def create_result_zip(
     for item in review:
         baja_lines.append(
             f"[{timestamp}] {item.original_name} | {item.width}x{item.height} | "
+            f"motivo: {review_reason(item.width, item.height, config)} | "
             f"salida esperada {config.output_width}x{config.output_height} | "
             f"criterio aviso: {config_review_label(config)} | "
             f"lectura: {item.dimension_source}"
@@ -1088,10 +1116,11 @@ def create_result_zip(
     ]
     if processed:
         for item in processed:
+            reason = f" | {review_reason(item.width, item.height, config)}" if item.needs_review else ""
             flag = " | REVISAR" if item.needs_review else ""
             dims = f" | {item.width}x{item.height}" if item.width and item.height else ""
             resumen_lines.append(
-                f"- {item.original_name} -> {item.output_name}{dims}{flag}"
+                f"- {item.original_name} -> {item.output_name}{dims}{flag}{reason}"
             )
     else:
         resumen_lines.append("- No hubo imágenes procesadas.")
@@ -1412,6 +1441,7 @@ def process_job_background(
             write_job_status(job_dir, {
                 "ok": True,
                 "state": "running",
+                "stage": "imagenes",
                 "message": f"Procesando {index}/{total}",
                 "current_file": filename,
                 "current": index,
@@ -1422,6 +1452,7 @@ def process_job_background(
         write_job_status(job_dir, {
             "ok": True,
             "state": "running",
+            "stage": "imagenes",
             "message": "Procesando imágenes en servidor...",
             "current": 0,
             "total": len(items),
@@ -1430,12 +1461,20 @@ def process_job_background(
         append_job_event(job_dir, "process", "Procesando imágenes con ImageMagick/copia", total=len(items))
         processed, review, errors = process_items(items, output_dir, mode, config, progress_callback=progress)
         append_job_event(job_dir, "process", "Procesamiento de imágenes terminado", processed=len(processed), review=len(review), errors=len(errors))
+        write_job_status(job_dir, {
+            "ok": True,
+            "state": "running",
+            "stage": "reportes",
+            "message": "Generando reportes y ZIP final...",
+            "current": len(items),
+            "total": len(items),
+        })
         append_job_event(job_dir, "zip", "Generando ZIP final y reportes")
         create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode, config)
         append_job_event(job_dir, "zip", "ZIP final generado")
 
         review_preview = [
-            f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
+            f"{item.original_name} -> {item.output_name} | {item.width}x{item.height} | {review_reason(item.width, item.height, config)}"
             for item in review
         ]
 
@@ -1540,6 +1579,7 @@ async def process(
         write_job_status(job_dir, {
             "ok": True,
             "state": "queued",
+            "stage": "preparacion",
             "message": "Tanda recibida. Preparando procesamiento...",
             "job_id": job_id,
             "version": VERSION,

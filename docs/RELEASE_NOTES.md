@@ -97,3 +97,12 @@ Versión candidata para entrega a Sistemas.
 - Tema claro opcional desde el menú Vista.
 - Vista cómoda/compacta para adaptar la herramienta a pantallas y hábitos de uso.
 - Ajustes de espaciado y jerarquía visual sin tocar el procesamiento.
+
+## v1.8.9 - Reporte, validación y progreso
+
+- Reporte.xlsx mejorado con hojas Resumen y Detalle, filtros, encabezados congelados y colores por estado.
+- Avisos de tanda pesada más inteligentes con riesgo bajo/medio/alto.
+- Motivo claro para imágenes a revisar.
+- Estado de proceso por etapas: preparación, imágenes, reportes y ZIP.
+- Botón para reintentar última tanda si falla el procesamiento.
+- Validación previa más completa antes de procesar.
