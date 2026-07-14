@@ -1279,3 +1279,43 @@ applySavedAdvancedConfig();
 renderHistory();
 renderAll();
 restoreLastResultIfAvailable();
+
+// v1.8.6 - visual preferences: light/dark theme and comfortable/compact density.
+const THEME_KEY = 'leaToolsThemePreference';
+const DENSITY_KEY = 'leaToolsDensityPreference';
+const themeSelect = document.getElementById('themeSelect');
+const densitySelect = document.getElementById('densitySelect');
+
+function applyThemePreference(theme) {
+  const safeTheme = theme === 'light' ? 'light' : 'dark';
+  document.body.classList.toggle('light-theme', safeTheme === 'light');
+  document.body.classList.toggle('dark-theme', safeTheme !== 'light');
+  if (themeSelect) themeSelect.value = safeTheme;
+  try { localStorage.setItem(THEME_KEY, safeTheme); } catch { /* optional */ }
+}
+
+function applyDensityPreference(density) {
+  const safeDensity = density === 'compact' ? 'compact' : 'comfort';
+  document.body.classList.toggle('compact-view', safeDensity === 'compact');
+  document.body.classList.toggle('comfort-view', safeDensity !== 'compact');
+  if (densitySelect) densitySelect.value = safeDensity;
+  try { localStorage.setItem(DENSITY_KEY, safeDensity); } catch { /* optional */ }
+}
+
+function initVisualPreferences() {
+  let savedTheme = 'dark';
+  let savedDensity = 'comfort';
+  try {
+    savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+    savedDensity = localStorage.getItem(DENSITY_KEY) || 'comfort';
+  } catch {
+    savedTheme = 'dark';
+    savedDensity = 'comfort';
+  }
+  applyThemePreference(savedTheme);
+  applyDensityPreference(savedDensity);
+  if (themeSelect) themeSelect.addEventListener('change', () => applyThemePreference(themeSelect.value));
+  if (densitySelect) densitySelect.addEventListener('change', () => applyDensityPreference(densitySelect.value));
+}
+
+initVisualPreferences();

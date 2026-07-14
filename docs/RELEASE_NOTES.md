@@ -1,6 +1,6 @@
 # Release notes
 
-## v1.8.5 RC - Modo bajo consumo para tandas grandes
+## v1.8.6 RC - Modo bajo consumo para tandas grandes
 - Agrega límites de recursos para ImageMagick: memoria, map, disco e hilos.
 - Optimiza lectura JPEG con `jpeg:size` para evitar cargar originales enormes a tamaño completo.
 - Elimina archivos originales temporales a medida que avanza el procesamiento.
@@ -9,7 +9,7 @@
 
 # Release Notes
 
-## v1.8.5 RC - Tandas grandes
+## v1.8.6 RC - Tandas grandes
 - Agrega procesamiento en segundo plano para evitar timeouts al procesar ZIPs/tandas pesadas.
 - Agrega endpoint `/job/{job_id}/status` para seguimiento.
 - La interfaz muestra progreso 0/N, 1/N, etc. hasta que el ZIP queda listo.
@@ -70,14 +70,14 @@ Versión candidata para entrega a Sistemas.
 - Mejora el mensaje visible cuando una tanda pesada no puede procesarse.
 - Recomendación para Render gratis: si una tanda falla por peso/tiempo, dividir en tandas más chicas.
 
-## v1.8.5 RC
+## v1.8.6 RC
 
 - Corrige procesamiento de ZIPs que contienen una carpeta raíz.
 - Los placeholders de carpeta dentro del ZIP ya no se muestran como ignorados.
 - Se ignoran silenciosamente archivos auxiliares de macOS/Windows (`__MACOSX`, `.DS_Store`, `Thumbs.db`, `desktop.ini`).
 - Mantiene el procesamiento en segundo plano agregado en v1.8.2.
 
-## v1.8.5 - Descarga temporal más clara
+## v1.8.6 - Descarga temporal más clara
 
 - Agrega verificación previa antes de descargar ZIP/reportes.
 - Muestra mensajes claros si el resultado expiró, fue limpiado o el servidor reinició.
@@ -85,3 +85,8 @@ Versión candidata para entrega a Sistemas.
 - Refuerza el aviso de que los resultados son temporales y conviene descargarlos al finalizar.
 - No cambia la lógica de procesamiento oficial de v1.8.4.
 
+
+## v1.8.6 - Visual Polish
+- Tema claro opcional desde el menú Vista.
+- Vista cómoda/compacta para adaptar la herramienta a pantallas y hábitos de uso.
+- Ajustes de espaciado y jerarquía visual sin tocar el procesamiento.
