@@ -59,7 +59,7 @@ let customPresetForced = false;
 let thumbUrls = [];
 let lastSummaryText = '';
 let processHistory = loadHistory();
-const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, maxZipMb: 512, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
+const LEA_CONFIG = window.LEA_CONFIG || { maxFiles: 500, maxBytes: 512 * 1024 * 1024, maxMb: 512, maxSingleMb: 75, maxZipMb: 512, practicalTotalWarningMb: 300, practicalZipWarningMb: 300, outputWidth: 1200, outputHeight: 900, minLongSide: 800, minShortSide: 500, jpegQuality: 90, backgroundColor: '#ffffff' };
 const ADVANCED_CONFIG_KEY = 'leaToolsResizeAdvancedConfig';
 const LAST_RESULT_KEY = 'leaToolsLastResult';
 
@@ -742,6 +742,23 @@ function selectionLimitIssues(totalBytes) {
   return issues;
 }
 
+function selectionRiskWarnings(totalBytes) {
+  const warnings = [];
+  const practicalTotalMb = Number(LEA_CONFIG.practicalTotalWarningMb || 300);
+  const practicalZipMb = Number(LEA_CONFIG.practicalZipWarningMb || practicalTotalMb || 300);
+  const practicalTotalBytes = practicalTotalMb * 1024 * 1024;
+  const practicalZipBytes = practicalZipMb * 1024 * 1024;
+  const heavyZips = selectedFiles.filter(file => file.name.toLowerCase().endsWith('.zip') && file.size > practicalZipBytes);
+
+  if (totalBytes > practicalTotalBytes) {
+    warnings.push(`Tanda pesada para Render Free: supera ${practicalTotalMb} MB recomendados. Conviene dividirla.`);
+  }
+  if (heavyZips.length > 0) {
+    warnings.push(`${heavyZips.length} ZIP(s) superan ${practicalZipMb} MB recomendados para Render Free.`);
+  }
+  return warnings;
+}
+
 function renderPreflight(preview, limitIssues) {
   if (selectedFiles.length === 0) {
     preflightBox.className = 'preflight-box';
@@ -752,7 +769,9 @@ function renderPreflight(preview, limitIssues) {
   const expected = preview.rows.length;
   const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
   const messages = [];
+  const riskWarnings = selectionRiskWarnings(total);
   if (limitIssues.length > 0) messages.push(...limitIssues.map(issue => `Bloqueado: ${issue}`));
+  if (riskWarnings.length > 0) messages.push(...riskWarnings.map(issue => `Aviso: ${issue}`));
   if (preview.ignored.length > 0) messages.push(`${preview.ignored.length} sin SKU/carpeta.`);
   if ((preview.duplicates || []).length > 0) messages.push(`${preview.duplicates.length} nombre(s) final(es) ajustados por repetidos.`);
   if ((preview.uploadDuplicates || []).length > 0) messages.push(`${preview.uploadDuplicates.length} archivo(s) con nombre repetido.`);
@@ -778,7 +797,8 @@ function renderAll() {
   const total = selectedFiles.reduce((sum, f) => sum + f.size, 0);
   const preview = expectedOutputs();
   const limitIssues = selectionLimitIssues(total);
-  const warningCount = preview.ignored.length + limitIssues.length + (preview.duplicates || []).length + (preview.uploadDuplicates || []).length;
+  const riskWarnings = selectionRiskWarnings(total);
+  const warningCount = preview.ignored.length + limitIssues.length + riskWarnings.length + (preview.duplicates || []).length + (preview.uploadDuplicates || []).length;
 
   processButton.disabled = selectedFiles.length === 0 || limitIssues.length > 0;
   if (validateButton) validateButton.disabled = selectedFiles.length === 0;
@@ -796,7 +816,7 @@ function renderAll() {
   if (readyCard) {
     readyCard.innerHTML = selectedFiles.length === 0
       ? `Cargá archivos para ver el resumen. Límite: ${LEA_CONFIG.maxFiles} imágenes / ${LEA_CONFIG.maxMb} MB.`
-      : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</em>`;
+      : `<strong>${preview.rows.length} listas</strong><span>${preview.ignored.length + riskWarnings.length} aviso(s) · ${(preview.duplicates || []).length} ajuste(s) · ${formatBytes(total)}</span><em>${currentMode === 'rename' ? 'Sin resize' : resizeLabel() + ' JPG'} · orden ${sortOrderLabel()}</em>`;
   }
 
   if (selectedFiles.length === 0) {
@@ -1159,10 +1179,12 @@ async function pollJobStatus(statusUrl) {
     const current = Number(status.current || 0);
     const total = Number(status.total || 0);
     const msg = status.message || 'Procesando en servidor...';
+    const events = Array.isArray(status.recent_events) ? status.recent_events.slice(-3) : [];
+    const eventText = events.length ? '\n' + events.map(e => `${e.at || ''} ${e.stage || ''}: ${e.message || ''}`.trim()).join('\n') : '';
     statusBox.className = 'status';
     statusBox.textContent = total ? `${msg} · ${current}/${total}` : msg;
     resultBox.className = 'result-box muted';
-    resultBox.textContent = total ? `Procesando en servidor... ${current}/${total}` : 'Procesando en servidor...';
+    resultBox.textContent = (total ? `Procesando en servidor... ${current}/${total}` : 'Procesando en servidor...') + eventText;
     setState('processing', 'Procesando', total ? `${current}/${total}` : msg);
   }
   throw new Error('El procesamiento demoró demasiado. Probá dividir la tanda en partes más chicas.');
@@ -1178,6 +1200,17 @@ processButton.addEventListener('click', async () => {
     statusBox.textContent = `No se puede procesar: ${limitIssues.join(' y ')}.`;
     setState('error', 'Límite superado', limitIssues.join(' · '));
     return;
+  }
+
+  const riskWarningsBeforeProcess = selectionRiskWarnings(total);
+  if (riskWarningsBeforeProcess.length > 0) {
+    const proceedHeavy = window.confirm(`${riskWarningsBeforeProcess.join('\n')}\n\nEn Render Free puede fallar por memoria o conexión. Recomendado: dividir en partes más chicas. ¿Querés procesar igual?`);
+    if (!proceedHeavy) {
+      statusBox.className = 'status warning';
+      statusBox.textContent = 'Proceso cancelado para dividir la tanda.';
+      setState('warning', 'Cancelado', 'Dividí el ZIP en partes más chicas.');
+      return;
+    }
   }
 
   const previewBeforeProcess = expectedOutputs();
@@ -1263,7 +1296,8 @@ processButton.addEventListener('click', async () => {
     statusBox.textContent = error.message;
     resultBox.className = 'result-box muted';
     const totalMb = total / (1024 * 1024);
-    const extra = totalMb > 150 ? ' Para tandas grandes en Render Free, dividí el ZIP en 2 o 3 partes o probá en servidor interno.' : '';
+    const practicalMb = Number(LEA_CONFIG.practicalTotalWarningMb || 300);
+    const extra = totalMb > practicalMb ? ` La tanda pesa ${totalMb.toFixed(0)} MB y supera el recomendado de ${practicalMb} MB para Render Free. Dividila en 2 o 3 partes o probá en servidor interno.` : (totalMb > 150 ? ' Para tandas grandes en Render Free, dividí el ZIP en 2 o 3 partes o probá en servidor interno.' : '');
     resultBox.textContent = `No se pudo procesar la tanda.${extra}`;
     setState('error', 'Error', error.message);
     setStep('process');

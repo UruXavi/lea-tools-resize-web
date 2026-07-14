@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 APP_NAME = "Lea Tools - Resize & Rename Web"
-VERSION = "1.8.7"
+VERSION = "1.8.8"
 
 OUTPUT_WIDTH = int(os.getenv("OUTPUT_WIDTH", "1200"))
 OUTPUT_HEIGHT = int(os.getenv("OUTPUT_HEIGHT", "900"))
@@ -47,6 +47,9 @@ MAGICK_MAP_LIMIT_MB = int(os.getenv("MAGICK_MAP_LIMIT_MB", "192"))
 MAGICK_DISK_LIMIT_MB = int(os.getenv("MAGICK_DISK_LIMIT_MB", "1536"))
 MAGICK_THREAD_LIMIT = int(os.getenv("MAGICK_THREAD_LIMIT", "1"))
 ZIP_COMPRESSION_LEVEL = int(os.getenv("ZIP_COMPRESSION_LEVEL", "0"))
+# Límite práctico recomendado para Render Free. No bloquea por sí solo; avisa mejor.
+PRACTICAL_TOTAL_WARNING_MB = int(os.getenv("PRACTICAL_TOTAL_WARNING_MB", "300"))
+PRACTICAL_ZIP_WARNING_MB = int(os.getenv("PRACTICAL_ZIP_WARNING_MB", "300"))
 JOB_TTL_MINUTES = int(os.getenv("JOB_TTL_MINUTES", "90"))
 DEFAULT_ACCESS_PASSWORD = "Contenidos2026"
 ACCESS_PASSWORD_ENV_KEYS = ("ACCESS_PASSWORD", "LEA_TOOLS_PASSWORD", "APP_PASSWORD")
@@ -92,6 +95,10 @@ def write_job_status(job_dir: Path, status: dict) -> None:
     job_dir.mkdir(parents=True, exist_ok=True)
     payload = dict(status)
     payload.setdefault("updated_at", datetime.now().strftime("%d/%m/%Y %H:%M:%S"))
+    if "recent_events" not in payload:
+        events = read_job_events(job_dir, limit=8)
+        if events:
+            payload["recent_events"] = events
     tmp = job_dir / "status.tmp"
     tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     tmp.replace(job_status_path(job_dir))
@@ -105,6 +112,47 @@ def read_job_status(job_dir: Path) -> Optional[dict]:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+def job_log_path(job_dir: Path) -> Path:
+    return job_dir / "job.log"
+
+
+def append_job_event(job_dir: Path, stage: str, message: str, **extra) -> None:
+    """Append a small per-job diagnostic event.
+
+    This is intentionally local and lightweight. It helps diagnose cases where
+    Render does not show enough detail in its logs.
+    """
+    try:
+        job_dir.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "at": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "stage": stage,
+            "message": message,
+        }
+        payload.update(extra)
+        with job_log_path(job_dir).open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def read_job_events(job_dir: Path, limit: int = 40) -> list[dict]:
+    path = job_log_path(job_dir)
+    if not path.exists():
+        return []
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()[-limit:]
+        events = []
+        for line in lines:
+            try:
+                events.append(json.loads(line))
+            except Exception:
+                events.append({"at": "", "stage": "log", "message": line})
+        return events
+    except Exception:
+        return []
 
 app = FastAPI(title=APP_NAME, version=VERSION)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -539,11 +587,16 @@ def is_zip_noise_or_folder_placeholder(member_name: str, file_size: int) -> bool
     return False
 
 
-def extract_zip(zip_path: Path, dest_dir: Path, ignored: list[str]) -> list[ImageItem]:
+def extract_zip(zip_path: Path, dest_dir: Path, ignored: list[str], job_dir: Optional[Path] = None) -> list[ImageItem]:
     items: list[ImageItem] = []
     try:
+        if job_dir:
+            append_job_event(job_dir, "zip", f"Abriendo ZIP {zip_path.name}", size_bytes=zip_path.stat().st_size if zip_path.exists() else 0)
         with zipfile.ZipFile(zip_path) as zf:
-            for info in zf.infolist():
+            members = zf.infolist()
+            if job_dir:
+                append_job_event(job_dir, "zip", f"ZIP abierto con {len(members)} entrada(s)")
+            for info in members:
                 normalized_name = info.filename.replace("\\", "/").strip()
 
                 # ZIP folder placeholders and system helper files are skipped silently.
@@ -572,14 +625,19 @@ def extract_zip(zip_path: Path, dest_dir: Path, ignored: list[str]) -> list[Imag
                 # Keep the ZIP internal path so rename can use the folder name as SKU.
                 # Example: 123456/foto.jpg -> SKU 123456 -> P123456-1.jpg
                 items.append(ImageItem(out, normalized_name))
+        if job_dir:
+            append_job_event(job_dir, "zip", f"ZIP extraído: {len(items)} imagen(es) válidas", ignored=len(ignored))
     except zipfile.BadZipFile as exc:
         raise ProcessingError(f"ZIP inválido: {zip_path.name}") from exc
     return items
 
 
-async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[str]) -> list[ImageItem]:
+async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[str], job_dir: Optional[Path] = None) -> list[ImageItem]:
     items: list[ImageItem] = []
     total_bytes = 0
+
+    if job_dir:
+        append_job_event(job_dir, "upload", f"Recibiendo {len(files)} archivo(s)")
 
     for upload in files:
         if not upload.filename:
@@ -615,11 +673,15 @@ async def save_uploads(files: List[UploadFile], input_dir: Path, ignored: list[s
             continue
 
         if temp_path.suffix.lower() == ".zip":
-            items.extend(extract_zip(temp_path, input_dir, ignored))
+            if job_dir:
+                append_job_event(job_dir, "upload", f"ZIP recibido: {upload.filename}", size_bytes=file_bytes)
+            items.extend(extract_zip(temp_path, input_dir, ignored, job_dir=job_dir))
             temp_path.unlink(missing_ok=True)
         elif is_image_file(temp_path):
             # upload.filename can include a browser relative folder path.
             items.append(ImageItem(temp_path, upload.filename))
+            if job_dir and len(items) % 25 == 0:
+                append_job_event(job_dir, "upload", f"Imágenes recibidas: {len(items)}")
         else:
             ignored.append(f"{upload.filename} | extensión no soportada")
             temp_path.unlink(missing_ok=True)
@@ -1224,6 +1286,8 @@ async def health():
                 "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
                 "max_single_file_mb": MAX_SINGLE_FILE_MB,
                 "max_zip_file_mb": MAX_ZIP_FILE_MB,
+                "practical_total_warning_mb": PRACTICAL_TOTAL_WARNING_MB,
+                "practical_zip_warning_mb": PRACTICAL_ZIP_WARNING_MB,
                 "job_ttl_minutes": JOB_TTL_MINUTES,
                 "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
                 "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
@@ -1266,6 +1330,8 @@ async def about_page(request: Request):
             "max_mb": MAX_TOTAL_UPLOAD_MB,
             "max_single_mb": MAX_SINGLE_FILE_MB,
             "max_zip_mb": MAX_ZIP_FILE_MB,
+            "practical_total_warning_mb": PRACTICAL_TOTAL_WARNING_MB,
+            "practical_zip_warning_mb": PRACTICAL_ZIP_WARNING_MB,
             "job_ttl_minutes": JOB_TTL_MINUTES,
             "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
             "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
@@ -1302,6 +1368,8 @@ async def manual_page(request: Request):
             "max_mb": MAX_TOTAL_UPLOAD_MB,
             "max_single_mb": MAX_SINGLE_FILE_MB,
             "max_zip_mb": MAX_ZIP_FILE_MB,
+            "practical_total_warning_mb": PRACTICAL_TOTAL_WARNING_MB,
+            "practical_zip_warning_mb": PRACTICAL_ZIP_WARNING_MB,
         },
     )
 
@@ -1339,6 +1407,7 @@ def process_job_background(
     This avoids browser/proxy timeouts on big batches, especially in Render.
     """
     try:
+        append_job_event(job_dir, "job", "Iniciando procesamiento en segundo plano", total=len(items), mode=mode)
         def progress(index: int, total: int, filename: str) -> None:
             write_job_status(job_dir, {
                 "ok": True,
@@ -1349,6 +1418,7 @@ def process_job_background(
                 "total": total,
             })
 
+        append_job_event(job_dir, "queue", "Trabajo encolado para procesamiento", items=len(items), ignored=len(ignored))
         write_job_status(job_dir, {
             "ok": True,
             "state": "running",
@@ -1357,8 +1427,12 @@ def process_job_background(
             "total": len(items),
         })
 
+        append_job_event(job_dir, "process", "Procesando imágenes con ImageMagick/copia", total=len(items))
         processed, review, errors = process_items(items, output_dir, mode, config, progress_callback=progress)
+        append_job_event(job_dir, "process", "Procesamiento de imágenes terminado", processed=len(processed), review=len(review), errors=len(errors))
+        append_job_event(job_dir, "zip", "Generando ZIP final y reportes")
         create_result_zip(job_dir, output_dir, processed, review, ignored, errors, mode, config)
+        append_job_event(job_dir, "zip", "ZIP final generado")
 
         review_preview = [
             f"{item.original_name} -> {item.output_name} | {item.width}x{item.height}"
@@ -1403,6 +1477,7 @@ def process_job_background(
             },
         })
     except Exception as exc:  # noqa: BLE001
+        append_job_event(job_dir, "error", humanize_exception(exc))
         write_job_status(job_dir, {
             "ok": False,
             "state": "error",
@@ -1448,14 +1523,16 @@ async def process(
     ignored: list[str] = []
 
     try:
+        append_job_event(job_dir, "request", "Solicitud recibida", files=len(files), mode=mode)
         # Resize modes need ImageMagick. Rename-only can work by copying files.
         if mode != "rename":
             get_imagemagick_command()
 
-        items = await save_uploads(files, input_dir, ignored)
+        items = await save_uploads(files, input_dir, ignored, job_dir=job_dir)
         if not items:
             raise ProcessingError("No se recibieron imágenes válidas para procesar.")
 
+        append_job_event(job_dir, "prepare", f"Asignando nombres de salida", items=len(items), sort_order=sort_order)
         items = assign_output_names(items, mode, ignored, sort_order)
         if not items:
             raise ProcessingError("No quedaron imágenes válidas para el modo seleccionado.")
@@ -1503,6 +1580,35 @@ async def job_status(request: Request, job_id: str):
         return JSONResponse(status_code=404, content={"ok": False, "error": "Trabajo no encontrado o expirado."})
     return status
 
+
+
+@app.get("/job/{job_id}/debug")
+async def job_debug(request: Request, job_id: str):
+    """Per-job debug helper for cases where platform logs are too quiet."""
+    if not is_authorized(request):
+        return JSONResponse(status_code=401, content={"ok": False, "error": "Acceso no autorizado."})
+    if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        return JSONResponse(status_code=404, content={"ok": False, "error": "Trabajo no encontrado."})
+    job_dir = TMP_ROOT / job_id
+    status = read_job_status(job_dir)
+    return {
+        "ok": status is not None,
+        "job_id": job_id,
+        "exists": job_dir.exists(),
+        "status": status,
+        "events": read_job_events(job_dir, limit=80),
+        "temp_storage": temp_storage_stats(),
+        "limits": {
+            "max_total_upload_mb": MAX_TOTAL_UPLOAD_MB,
+            "max_zip_file_mb": MAX_ZIP_FILE_MB,
+            "practical_total_warning_mb": PRACTICAL_TOTAL_WARNING_MB,
+            "practical_zip_warning_mb": PRACTICAL_ZIP_WARNING_MB,
+            "magick_memory_limit_mb": MAGICK_MEMORY_LIMIT_MB,
+            "magick_map_limit_mb": MAGICK_MAP_LIMIT_MB,
+            "magick_disk_limit_mb": MAGICK_DISK_LIMIT_MB,
+            "magick_thread_limit": MAGICK_THREAD_LIMIT,
+        },
+    }
 
 
 @app.get("/job/{job_id}/availability")

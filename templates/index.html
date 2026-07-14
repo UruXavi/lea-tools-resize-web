@@ -248,6 +248,7 @@
         <div class="help-item"><strong>Configuración</strong><p>Podés recordar opciones personalizadas en este navegador o volver a la configuración oficial.</p></div>
         <div class="help-item"><strong>Orden del rename</strong><p>Elegí si P######-1, P######-2 se asigna por nombre, carpeta o peso del archivo.</p></div>
         <div class="help-item"><strong>Preset oficial</strong><p>Usá “Tienda Volar - Tienda Inglesa” para volver a 1200×900 JPG, fondo blanco y revisión 800/500.</p></div>
+        <div class="help-item"><strong>Tandas grandes</strong><p>En Render Free, si un ZIP supera 300 MB conviene dividirlo para evitar cortes por memoria/conexión.</p></div>
       </div>
     </div>
   </div>
@@ -259,6 +260,8 @@
       maxMb: {{ max_mb }},
       maxSingleMb: {{ max_single_mb if max_single_mb is defined else 75 }},
       maxZipMb: {{ max_zip_mb if max_zip_mb is defined else max_mb }},
+      practicalTotalWarningMb: {{ practical_total_warning_mb if practical_total_warning_mb is defined else 300 }},
+      practicalZipWarningMb: {{ practical_zip_warning_mb if practical_zip_warning_mb is defined else 300 }},
       outputWidth: {{ output_width }},
       outputHeight: {{ output_height }},
       minLongSide: {{ min_long }},
